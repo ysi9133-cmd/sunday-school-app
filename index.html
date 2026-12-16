@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주일학교</title>
+<meta name="claude:search" content="교회 주일학교용 모바일 앱의 첫 화면으로, 선생님은 이름과 비밀번호로 로그인하고 반별 학생 명단을 관리합니다. 학생은 반을 고른 뒤 자기 이름을 눌러 들어갑니다. 로그인하면 역할에 맞는 첫 화면이 나옵니다. 파란 하늘과 노란 해, 작은 교회 그림이 있는 밝은 디자인입니다.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2563c9">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="주일학교">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2563c9,#0f2550);--card:light-dark(#fff,#16223d);--ink:light-dark(#1b2233,#eef2fb);--soft:light-dark(#5b6578,#a9b4cc);--line:light-dark(#dfe5ef,#2a3a5e);--sun:#ffcc33;--acc:#ff6b4a;--field:light-dark(#f3f6fb,#0e1830)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+main{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+.hero{color:#fff;text-align:center;padding:8px 0 4px}
+.hero svg{width:min(100%,320px);height:auto;display:block;margin:0 auto}
+.hero h1{font-size:44px;margin-top:6px}
+.hero p{margin:4px 0 0;opacity:.9}
+.card{background:var(--card);border-radius:22px;padding:22px 20px;margin-top:18px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--field);padding:6px;border-radius:16px}
+.tabs button{border:0;border-radius:12px;padding:12px;font:inherit;font-weight:700;background:transparent;color:var(--soft);min-height:48px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.tabs button[data-r=teacher][aria-selected=true]{color:#2563c9}
+.tabs button[data-r=student][aria-selected=true]{color:#d9472a}
+label{display:block;font-weight:700;font-size:15px;margin:16px 0 6px}
+input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--ink)}
+input:focus{outline:none;border-color:#2563c9}
+.hint{font-size:13px;color:var(--soft);margin-top:4px}
+.go{width:100%;margin-top:20px;border:0;border-radius:14px;padding:14px;font:inherit;font-size:18px;font-weight:700;color:#fff;background:#2563c9;min-height:52px;cursor:pointer}
+.go.st{background:var(--acc)}
+.go:disabled{opacity:.6}
+.link{background:none;border:0;color:var(--soft);font:inherit;text-decoration:underline;margin-top:14px;width:100%;min-height:44px;cursor:pointer}
+.msg{margin-top:12px;font-size:15px;font-weight:700;color:#d9472a;min-height:1.2em}
+.msg.ok{color:#1e8a4c}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;color:#fff;gap:10px}
+.top .who{font-size:15px;opacity:.9}
+.out{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;min-height:44px;cursor:pointer}
+.welcome{color:#fff;padding:20px 0 6px}
+.welcome h2{font-size:36px}
+.badge{display:inline-block;background:var(--sun);color:#3a2a00;font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;margin-bottom:10px}
+.badge.st{background:var(--acc);color:#fff}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.tile{background:var(--card);border-radius:18px;padding:18px 16px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
+.tile h3{font-size:22px}
+.tile span{font-size:13px;color:var(--soft)}
+.tile i{font-style:normal;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;margin-bottom:10px}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
+.names button{border:2px solid var(--line);background:var(--field);color:var(--ink);border-radius:14px;padding:12px 10px;font:inherit;font-weight:700;font-size:17px;min-height:56px;cursor:pointer;text-align:center}
+.names button small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.names button:active{border-color:var(--acc)}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:14px}
+.go.small{margin:0;width:auto;padding:0 18px;font-size:16px;min-height:48px}
+@media(max-width:420px){.addrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addrow .go{grid-column:1/-1}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips button{border:2px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:15px;font-weight:700;min-height:44px;cursor:pointer}
+.chips button[aria-pressed=true]{background:#2563c9;border-color:#2563c9;color:#fff}
+#student-pick .chips button[aria-pressed=true],#pickBox .chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+.grp{margin-top:16px}.grp h4{margin:0 0 4px;font-size:15px;color:#2563c9}
+.row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.row .nm{flex:1;font-size:17px;font-weight:700}
+.row input{flex:1 1 120px;padding:8px 10px;font-size:16px}
+.mini{border:0;border-radius:10px;padding:0 12px;min-height:40px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:var(--field);color:var(--ink)}
+.mini.del{color:#d9472a}.mini.del.sure{background:#d9472a;color:#fff}.mini.save{background:#2563c9;color:#fff}
+.list{list-style:none;padding:0;margin:10px 0 0}
+.list li{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);font-size:16px}
+.list li small{color:var(--soft)}
+.empty{color:var(--soft);font-size:15px;margin-top:8px}
+.note{color:#fff;opacity:.8;font-size:13px;text-align:center;margin-top:22px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <!-- 로그인 화면 -->
+  <section id="login">
+    <div class="hero">
+      <svg viewBox="0 0 320 170" aria-hidden="true">
+        <circle cx="262" cy="46" r="26" fill="#ffcc33"/>
+        <g stroke="#ffcc33" stroke-width="4" stroke-linecap="round"><path d="M262 6v8M262 78v8M222 46h8M294 46h8M234 18l6 6M284 68l6 6M290 18l-6 6M240 68l-6 6"/></g>
+        <ellipse cx="70" cy="40" rx="34" ry="12" fill="#fff" opacity=".85"/><ellipse cx="96" cy="32" rx="22" ry="11" fill="#fff" opacity=".85"/>
+        <path d="M0 150 Q80 120 160 140 T320 135 V170 H0Z" fill="#5cc46b"/>
+        <rect x="128" y="78" width="64" height="66" fill="#fff"/>
+        <path d="M120 82 L160 48 L200 82Z" fill="#ff6b4a"/>
+        <rect x="155" y="20" width="10" height="34" fill="#fff"/><rect x="146" y="28" width="28" height="8" fill="#fff"/>
+        <path d="M150 144v-26a10 10 0 0 1 20 0v26Z" fill="#2563c9"/>
+        <circle cx="160" cy="96" r="7" fill="#ffcc33"/>
+        <circle cx="92" cy="126" r="7" fill="#fff"/><rect x="86" y="133" width="12" height="16" rx="5" fill="#ffcc33"/>
+        <circle cx="228" cy="122" r="8" fill="#fff"/><rect x="221" y="130" width="14" height="19" rx="6" fill="#ff6b4a"/>
+        <circle cx="248" cy="128" r="6" fill="#fff"/><rect x="243" y="134" width="10" height="15" rx="4" fill="#ffcc33"/>
+      </svg>
+      <h1>주일학교</h1>
+      <p>오늘도 반가워요!</p>
+    </div>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-r="teacher" aria-selected="true" id="tabT">선생님</button>
+        <button role="tab" data-r="student" aria-selected="false" id="tabS">학생</button>
+      </div>
+      <form id="form" autocomplete="off">
+        <h2 id="formTitle" style="font-size:26px;margin-top:20px">선생님 로그인</h2>
+        <div id="pickBox" hidden>
+          <p class="hint" style="font-size:15px;margin:10px 0 0">우리 반을 고르고 내 이름을 눌러 주세요.</p>
+          <div class="chips" id="pChips"></div>
+          <div class="names" id="names"></div>
+          <p class="empty" id="namesEmpty">아직 명단에 학생이 없어요.</p>
+          <p class="hint" style="margin-top:14px">내 이름이 없으면 선생님께 말씀해 주세요.</p>
+        </div>
+        <div id="fieldBox">
+          <label for="name">이름</label>
+          <input id="name" maxlength="20" placeholder="예: 김은혜">
+          <div id="classBox" hidden>
+            <label for="cls">반</label>
+            <input id="cls" maxlength="20" placeholder="예: 유년부 1반">
+          </div>
+          <div id="pinBox">
+            <label for="pin">비밀번호</label>
+            <input id="pin" type="password" maxlength="30" placeholder="4자 이상">
+          </div>
+          <div id="codeBox" hidden>
+            <label for="code">선생님 확인 코드</label>
+            <input id="code" type="password" maxlength="20" placeholder="담당자에게 받은 코드">
+            <div class="hint">학생이 선생님으로 가입하지 못하도록 하는 코드예요.</div>
+          </div>
+          <button class="go" id="goBtn" type="submit">로그인</button>
+        </div>
+        <div class="msg" id="msg" role="status"></div>
+        <button class="link" id="switchBtn" type="button">처음이에요. 가입할게요</button>
+      </form>
+    </div>
+    <p class="note" id="conn">연결 중…</p>
+    <p class="note" style="margin-top:6px">휴대폰에서 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있어요.</p>
+  </section>
+
+  <!-- 선생님 첫 화면 -->
+  <section id="teacher" hidden>
+    <div class="top"><span class="who" id="tWho"></span><button class="out" data-out>로그아웃</button></div>
+    <div class="welcome"><span class="badge">선생님</span><h2 id="tHello"></h2></div>
+    <div class="menu">
+      <div class="tile"><div><i style="background:#e3edff">✓</i><h3>출석 체크</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#dff5e3">♪</i><h3>학생 명단</h3></div><span>아래에서 반별 명단을 관리해요</span></div>
+    </div>
+    <div class="card" id="roster">
+      <h3 style="font-size:24px">반별 학생 명단 <span id="sCount" style="color:#2563c9"></span></h3>
+      <form id="addForm" class="addrow" autocomplete="off">
+        <input id="aName" maxlength="20" placeholder="학생 이름" aria-label="학생 이름">
+        <input id="aCls" maxlength="20" placeholder="반 (예: 유년부 1반)" list="clsList" aria-label="반">
+        <button class="go small" type="submit">추가</button>
+      </form>
+      <datalist id="clsList"></datalist>
+      <div class="msg" id="aMsg" role="status"></div>
+      <div class="chips" id="tChips"></div>
+      <div id="rosterBody"></div>
+      <p class="empty" id="sEmpty">아직 명단에 학생이 없어요. 위에서 이름과 반을 넣고 추가해 주세요.</p>
+    </div>
+  </section>
+
+  <!-- 학생 첫 화면 -->
+  <section id="student" hidden>
+    <div class="top"><span class="who" id="sWho"></span><button class="out" data-out>로그아웃</button></div>
+    <div class="welcome"><span class="badge st">학생</span><h2 id="sHello"></h2></div>
+    <div class="menu">
+      <div class="tile"><div><i style="background:#e3edff">✓</i><h3>내 출석</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#fff3cc">★</i><h3>내 달란트</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 보기</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#dff5e3">✝</i><h3>오늘의 말씀</h3></div><span>다음 단계에서 만들어요</span></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+let role = 'teacher', mode = 'login', sb = null, me = null;
+const KEY = 'sundayschool.session';
+const clean = s => s.trim().replace(/\s+/g, ' ');
+const saveSession = v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch (e) {} };
+const loadSession = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(error.message || '오류가 났어요.');
+  return data;
+}
+
+function render() {
+  const t = role === 'teacher';
+  if (!t) mode = 'login';
+  const join = mode === 'join';
+  $('tabT').setAttribute('aria-selected', t); $('tabS').setAttribute('aria-selected', !t);
+  $('formTitle').textContent = t ? (join ? '선생님 가입하기' : '선생님 로그인') : '학생 로그인';
+  $('goBtn').textContent = join ? '가입하기' : '로그인';
+  $('switchBtn').hidden = !t;
+  $('switchBtn').textContent = join ? '이미 가입했어요. 로그인할게요' : '처음이에요. 가입할게요';
+  $('pickBox').hidden = t;
+  $('fieldBox').hidden = !t;
+  $('classBox').hidden = true;
+  $('codeBox').hidden = !join;
+  $('msg').textContent = ''; $('msg').className = 'msg';
+}
+function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg' + (ok ? ' ok' : ''); }
+
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { role = b.dataset.r; render(); }));
+$('switchBtn').addEventListener('click', () => { mode = mode === 'login' ? 'join' : 'login'; render(); });
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (role !== 'teacher') return;
+  const name = clean($('name').value), pin = $('pin').value;
+  if (!name) return say('이름을 적어 주세요.');
+  if (pin.length < 4) return say('비밀번호는 4자 이상이에요.');
+  if (!sb) return say('아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요.');
+  const btn = $('goBtn'); btn.disabled = true;
+  try {
+    const r = mode === 'join'
+      ? await rpc('teacher_signup', { p_name: name, p_pw: pin, p_code: $('code').value.trim() })
+      : await rpc('teacher_login', { p_name: name, p_pw: pin });
+    enterTeacher(r.token, r.name);
+  } catch (err) { say(err.message); }
+  finally { btn.disabled = false; }
+});
+
+function show(id) { for (const s of ['login', 'teacher', 'student']) $(s).hidden = s !== id; window.scrollTo(0, 0); }
+
+function enterTeacher(token, name) {
+  me = { role: 'teacher', token, name };
+  saveSession(me);
+  $('pin').value = ''; $('code').value = '';
+  $('tWho').textContent = name + ' 선생님';
+  $('tHello').textContent = name + ' 선생님, 환영합니다!';
+  show('teacher');
+  loadStudents();
+}
+function enterStudent(s) {
+  me = { role: 'student', id: s.id };
+  saveSession(me);
+  $('sWho').textContent = s.name + (s.cls ? ' · ' + s.cls : '');
+  $('sHello').textContent = s.name + ', 반가워요!';
+  show('student');
+}
+
+// 학생 명단
+let students = [], pickCls = '', viewCls = '', editing = null, sure = null;
+const NOCLS = '반 미정';
+const clsOf = s => s.cls || NOCLS;
+const classes = () => [...new Set(students.map(clsOf))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+async function loadStudents() {
+  if (!sb) return;
+  const { data, error } = await sb.from('students').select('id,name,cls');
+  if (error) { $('namesEmpty').textContent = $('sEmpty').textContent = '명단을 불러오지 못했어요.'; $('namesEmpty').hidden = $('sEmpty').hidden = false; return; }
+  students = data.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  drawPick(); drawRoster();
+}
+
+function chips(box, list, cur, all, onPick) {
+  box.textContent = '';
+  const opts = all ? [['', '전체'], ...list.map(c => [c, c])] : list.map(c => [c, c]);
+  for (const [v, label] of opts) {
+    const b = el('button', '', label); b.type = 'button';
+    b.setAttribute('aria-pressed', v === cur);
+    b.addEventListener('click', () => onPick(v));
+    box.append(b);
+  }
+}
+
+function drawPick() {
+  const cl = classes();
+  if (!cl.includes(pickCls)) pickCls = cl[0] || '';
+  chips($('pChips'), cl, pickCls, false, v => { pickCls = v; drawPick(); });
+  const box = $('names'); box.textContent = '';
+  for (const s of students.filter(s => clsOf(s) === pickCls)) {
+    const b = el('button', '', s.name); b.type = 'button';
+    b.addEventListener('click', () => enterStudent(s));
+    box.append(b);
+  }
+  $('namesEmpty').hidden = students.length > 0;
+}
+
+function drawRoster() {
+  const cl = classes();
+  if (viewCls && !cl.includes(viewCls)) viewCls = '';
+  $('clsList').textContent = '';
+  for (const c of cl) if (c !== NOCLS) { const o = el('option'); o.value = c; $('clsList').append(o); }
+  chips($('tChips'), cl, viewCls, true, v => { viewCls = v; drawRoster(); });
+  $('sCount').textContent = students.length ? students.length + '명' : '';
+  $('sEmpty').hidden = students.length > 0;
+  const body = $('rosterBody'); body.textContent = '';
+  for (const c of cl) {
+    if (viewCls && c !== viewCls) continue;
+    const list = students.filter(s => clsOf(s) === c);
+    const g = el('div', 'grp'); g.append(el('h4', '', c + ' · ' + list.length + '명'));
+    for (const s of list) g.append(rowFor(s));
+    body.append(g);
+  }
+}
+
+function aSay(t, ok) { $('aMsg').textContent = t; $('aMsg').className = 'msg' + (ok ? ' ok' : ''); }
+async function guard(fn, btn) {
+  if (btn) btn.disabled = true;
+  try { await fn(); }
+  catch (e) { aSay(e.message); if (/다시 로그인/.test(e.message)) logout(); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+function rowFor(s) {
+  const r = el('div', 'row');
+  if (editing === s.id) {
+    const n = el('input'); n.value = s.name; n.maxLength = 20; n.setAttribute('aria-label', '이름');
+    const c = el('input'); c.value = s.cls || ''; c.maxLength = 20; c.setAttribute('list', 'clsList'); c.setAttribute('aria-label', '반');
+    const ok = el('button', 'mini save', '저장'), no = el('button', 'mini', '취소');
+    ok.type = no.type = 'button';
+    ok.addEventListener('click', () => guard(async () => {
+      const name = clean(n.value);
+      if (!name) throw new Error('이름을 적어 주세요.');
+      await rpc('student_save', { p_token: me.token, p_id: s.id, p_name: name, p_cls: clean(c.value) });
+      editing = null; aSay(name + ' 학생 정보를 바꿨어요.', true); await loadStudents();
+    }, ok));
+    no.addEventListener('click', () => { editing = null; drawRoster(); });
+    r.append(n, c, ok, no);
+  } else {
+    const ed = el('button', 'mini', '수정'), del = el('button', 'mini del' + (sure === s.id ? ' sure' : ''), sure === s.id ? '정말 삭제' : '삭제');
+    ed.type = del.type = 'button';
+    ed.addEventListener('click', () => { editing = s.id; sure = null; drawRoster(); });
+    del.addEventListener('click', () => {
+      if (sure !== s.id) { sure = s.id; drawRoster(); return; }
+      guard(async () => {
+        await rpc('student_delete', { p_token: me.token, p_id: s.id });
+        sure = null; aSay(s.name + ' 학생을 명단에서 뺐어요.', true); await loadStudents();
+      }, del);
+    });
+    r.append(el('span', 'nm', s.name), ed, del);
+  }
+  return r;
+}
+
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = clean($('aName').value), cls = clean($('aCls').value);
+  if (!name) return aSay('학생 이름을 적어 주세요.');
+  guard(async () => {
+    await rpc('student_save', { p_token: me.token, p_id: null, p_name: name, p_cls: cls });
+    $('aName').value = ''; $('aName').focus();
+    aSay(name + ' 학생을 ' + (cls || NOCLS) + '에 추가했어요.', true);
+    await loadStudents();
+  }, e.submitter);
+});
+
+function logout() {
+  if (me && me.role === 'teacher' && sb) sb.rpc('teacher_logout', { p_token: me.token }).then(() => {}, () => {});
+  me = null; saveSession(null);
+  editing = null; sure = null; mode = 'login';
+  show('login'); render(); loadStudents();
+}
+document.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', logout));
+
+render();
+
+(async () => {
+  const cfg = window.APP_CONFIG || {};
+  if (!window.supabase || !cfg.supabaseUrl || !cfg.supabaseKey) { $('conn').textContent = '저장소 설정이 아직 안 됐어요.'; return; }
+  sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } });
+  $('conn').textContent = '';
+  await loadStudents();
+  const saved = loadSession();
+  try {
+    if (saved && saved.role === 'teacher' && saved.token) {
+      const r = await rpc('teacher_me', { p_token: saved.token });
+      if (r && r.name) enterTeacher(saved.token, r.name); else saveSession(null);
+    } else if (saved && saved.role === 'student') {
+      const s = students.find(x => x.id === saved.id);
+      if (s) enterStudent(s); else saveSession(null);
+    }
+  } catch (e) {}
+})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+-- 주일학교 앱 데이터베이스 (Supabase SQL)
+create extension if not exists pgcrypto;
+
+create table if not exists public.teachers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  pw_hash text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.sessions (
+  token uuid primary key default gen_random_uuid(),
+  teacher_id uuid not null references public.teachers(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.students (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 20),
+  cls text not null default '' check (char_length(cls) <= 20),
+  created_at timestamptz not null default now(),
+  unique (name, cls)
+);
+create table if not exists public.settings (
+  key text primary key,
+  value text not null
+);
+
+alter table public.teachers enable row level security;
+alter table public.sessions enable row level security;
+alter table public.students enable row level security;
+alter table public.settings enable row level security;
+
+-- 학생 명단은 로그인 화면에서 누구나 볼 수 있음 (이름과 반만)
+grant usage on schema public to anon, authenticated;
+grant select on public.students to anon, authenticated;
+drop policy if exists "students readable" on public.students;
+create policy "students readable" on public.students for select to anon, authenticated using (true);
+
+-- 선생님 확인 코드 (바꾸려면 이 값만 수정)
+insert into public.settings(key, value) values ('teacher_code', '0315') on conflict (key) do nothing;
+
+create or replace function public._teacher_of(p_token uuid) returns uuid
+language sql security definer set search_path = public, extensions stable as $$
+  select teacher_id from sessions where token = p_token and created_at > now() - interval '180 days'
+$$;
+revoke all on function public._teacher_of(uuid) from public, anon, authenticated;
+
+create or replace function public.teacher_signup(p_name text, p_pw text, p_code text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_id uuid; v_tok uuid; v_name text := btrim(regexp_replace(p_name, '\s+', ' ', 'g'));
+begin
+  if v_name = '' or char_length(v_name) > 20 then raise exception '이름을 확인해 주세요.'; end if;
+  if char_length(coalesce(p_pw, '')) < 4 then raise exception '비밀번호는 4자 이상이에요.'; end if;
+  if coalesce(p_code, '') <> (select value from settings where key = 'teacher_code') then raise exception '선생님 확인 코드가 맞지 않아요.'; end if;
+  if exists (select 1 from teachers where name = v_name) then raise exception '같은 이름이 이미 있어요. 로그인하거나 이름 뒤에 숫자를 붙여 주세요.'; end if;
+  insert into teachers(name, pw_hash) values (v_name, crypt(p_pw, gen_salt('bf'))) returning id into v_id;
+  insert into sessions(teacher_id) values (v_id) returning token into v_tok;
+  return json_build_object('token', v_tok, 'name', v_name);
+end $$;
+
+create or replace function public.teacher_login(p_name text, p_pw text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare t teachers; v_tok uuid;
+begin
+  select * into t from teachers where name = btrim(regexp_replace(p_name, '\s+', ' ', 'g'));
+  if not found then raise exception '가입한 기록이 없어요. 먼저 가입해 주세요.'; end if;
+  if t.pw_hash <> crypt(coalesce(p_pw, ''), t.pw_hash) then raise exception '비밀번호가 맞지 않아요.'; end if;
+  insert into sessions(teacher_id) values (t.id) returning token into v_tok;
+  return json_build_object('token', v_tok, 'name', t.name);
+end $$;
+
+create or replace function public.teacher_me(p_token uuid) returns json
+language sql security definer set search_path = public, extensions stable as $$
+  select json_build_object('name', t.name) from teachers t where t.id = public._teacher_of(p_token)
+$$;
+
+create or replace function public.teacher_logout(p_token uuid) returns void
+language sql security definer set search_path = public, extensions as $$
+  delete from sessions where token = p_token
+$$;
+
+create or replace function public.student_save(p_token uuid, p_id uuid, p_name text, p_cls text) returns uuid
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_id uuid; v_name text := btrim(regexp_replace(coalesce(p_name,''), '\s+', ' ', 'g')); v_cls text := btrim(regexp_replace(coalesce(p_cls,''), '\s+', ' ', 'g'));
+begin
+  if public._teacher_of(p_token) is null then raise exception '선생님으로 다시 로그인해 주세요.'; end if;
+  if v_name = '' then raise exception '학생 이름을 적어 주세요.'; end if;
+  if exists (select 1 from students where name = v_name and cls = v_cls and id is distinct from p_id) then raise exception '같은 반에 같은 이름이 이미 있어요.'; end if;
+  if p_id is null then
+    insert into students(name, cls) values (v_name, v_cls) returning id into v_id;
+  else
+    update students set name = v_name, cls = v_cls where id = p_id returning id into v_id;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function public.student_delete(p_token uuid, p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if public._teacher_of(p_token) is null then raise exception '선생님으로 다시 로그인해 주세요.'; end if;
+  delete from students where id = p_id;
+end $$;
+
+grant execute on function public.teacher_signup(text,text,text), public.teacher_login(text,text), public.teacher_me(uuid),
+  public.teacher_logout(uuid), public.student_save(uuid,uuid,text,text), public.student_delete(uuid,uuid) to anon, authenticated;
