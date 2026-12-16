@@ -50,6 +50,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .badge.st{background:var(--acc);color:#fff}
 .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
 .tile{background:var(--card);border-radius:18px;padding:18px 16px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
+a.tile{color:inherit;text-decoration:none}
 .tile h3{font-size:22px}
 .tile span{font-size:13px;color:var(--soft)}
 .tile i{font-style:normal;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;margin-bottom:10px}
@@ -148,14 +149,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
       <div class="tile"><div><i style="background:#e3edff">✓</i><h3>출석 체크</h3></div><span>다음 단계에서 만들어요</span></div>
       <div class="tile"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>다음 단계에서 만들어요</span></div>
       <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>다음 단계에서 만들어요</span></div>
-      <div class="tile"><div><i style="background:#dff5e3">♪</i><h3>학생 명단</h3></div><span>아래에서 반별 명단을 관리해요</span></div>
+      <a class="tile" href="#roster" id="rosterTile"><div><i style="background:#dff5e3">♪</i><h3>전체 명단</h3></div><span>명단 보기와 새 친구 추가</span></a>
     </div>
     <div class="card" id="roster">
-      <h3 style="font-size:24px">반별 학생 명단 <span id="sCount" style="color:#2563c9"></span></h3>
+      <h3 style="font-size:24px">주일학교 전체 명단 <span id="sCount" style="color:#2563c9"></span></h3>
+      <p class="hint" style="font-size:14px;margin-top:6px">새 친구가 오면 이름과 반을 적고 "새 친구 추가"를 눌러 주세요.</p>
       <form id="addForm" class="addrow" autocomplete="off">
         <input id="aName" maxlength="20" placeholder="학생 이름" aria-label="학생 이름">
         <input id="aCls" maxlength="20" placeholder="반 (예: 유년부 1반)" list="clsList" aria-label="반">
-        <button class="go small" type="submit">추가</button>
+        <button class="go small" type="submit">새 친구 추가</button>
       </form>
       <datalist id="clsList"></datalist>
       <div class="msg" id="aMsg" role="status"></div>
@@ -365,6 +367,7 @@ function logout() {
   editing = null; sure = null; mode = 'login';
   show('login'); render(); loadStudents();
 }
+$('rosterTile').addEventListener('click', e => { e.preventDefault(); $('roster').scrollIntoView({ behavior: 'smooth' }); });
 document.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', logout));
 
 render();
