@@ -50,6 +50,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .badge.st{background:var(--acc);color:#fff}
 .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
 .tile{background:var(--card);border-radius:18px;padding:18px 16px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
+.tal{display:flex;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.tal .nm{flex:1;font-size:17px;font-weight:700}
+.tal .sum{min-width:3.2em;text-align:end;font-weight:700;color:#b07800;font-size:17px}
+.mini.plus{background:#fff3cc;color:#3a2a00}
+.big{font-family:Jua,sans-serif;font-size:30px!important;color:#b07800!important}
+.list li .x{border:0;background:none;color:var(--soft);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;min-height:32px}
 a.tile{color:inherit;text-decoration:none}
 .tile h3{font-size:22px}
 .tile span{font-size:13px;color:var(--soft)}
@@ -147,9 +153,23 @@ a.tile{color:inherit;text-decoration:none}
     <div class="welcome"><span class="badge">선생님</span><h2 id="tHello"></h2></div>
     <div class="menu">
       <div class="tile"><div><i style="background:#e3edff">✓</i><h3>출석 체크</h3></div><span>다음 단계에서 만들어요</span></div>
-      <div class="tile"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>다음 단계에서 만들어요</span></div>
+      <a class="tile" href="#talent" data-jump="talent"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>반별로 달란트 주기</span></a>
       <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>다음 단계에서 만들어요</span></div>
       <a class="tile" href="#roster" id="rosterTile"><div><i style="background:#dff5e3">♪</i><h3>전체 명단</h3></div><span>명단 보기와 새 친구 추가</span></a>
+    </div>
+    <div class="card" id="talent">
+      <h3 style="font-size:24px">반별 달란트</h3>
+      <div class="chips" id="talChips"></div>
+      <div class="addrow" style="grid-template-columns:minmax(0,1fr) auto">
+        <input id="talReason" maxlength="30" placeholder="이유 (예: 출석, 성경 암송)" list="reasonList" aria-label="이유">
+        <button class="go small" type="button" id="talAll">반 전체 +1</button>
+      </div>
+      <datalist id="reasonList"><option value="출석"><option value="성경 암송"><option value="헌금"><option value="전도"><option value="예배 태도"></datalist>
+      <div class="msg" id="talMsg" role="status"></div>
+      <div id="talBody"></div>
+      <p class="empty" id="talEmpty">명단에 학생을 먼저 추가해 주세요.</p>
+      <h4 style="margin:22px 0 0;font-size:15px;color:#2563c9">최근 기록</h4>
+      <ul class="list" id="talLog"></ul>
     </div>
     <div class="card" id="roster">
       <h3 style="font-size:24px">주일학교 전체 명단 <span id="sCount" style="color:#2563c9"></span></h3>
@@ -173,9 +193,14 @@ a.tile{color:inherit;text-decoration:none}
     <div class="welcome"><span class="badge st">학생</span><h2 id="sHello"></h2></div>
     <div class="menu">
       <div class="tile"><div><i style="background:#e3edff">✓</i><h3>내 출석</h3></div><span>다음 단계에서 만들어요</span></div>
-      <div class="tile"><div><i style="background:#fff3cc">★</i><h3>내 달란트</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#fff3cc">★</i><h3>내 달란트</h3></div><span class="big" id="myTal">0개</span></div>
       <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 보기</h3></div><span>다음 단계에서 만들어요</span></div>
       <div class="tile"><div><i style="background:#dff5e3">✝</i><h3>오늘의 말씀</h3></div><span>다음 단계에서 만들어요</span></div>
+    </div>
+    <div class="card">
+      <h3 style="font-size:22px">달란트 기록</h3>
+      <ul class="list" id="myLog"></ul>
+      <p class="empty" id="myLogEmpty">아직 받은 달란트가 없어요.</p>
     </div>
   </section>
 </main>
@@ -243,7 +268,7 @@ function enterTeacher(token, name) {
   $('tWho').textContent = name + ' 선생님';
   $('tHello').textContent = name + ' 선생님, 환영합니다!';
   show('teacher');
-  loadStudents();
+  loadStudents().then(loadTalents);
 }
 function enterStudent(s) {
   me = { role: 'student', id: s.id };
@@ -251,6 +276,7 @@ function enterStudent(s) {
   $('sWho').textContent = s.name + (s.cls ? ' · ' + s.cls : '');
   $('sHello').textContent = s.name + ', 반가워요!';
   show('student');
+  loadTalents();
 }
 
 // 학생 명단
@@ -265,7 +291,7 @@ async function loadStudents() {
   const { data, error } = await sb.from('students').select('id,name,cls');
   if (error) { $('namesEmpty').textContent = $('sEmpty').textContent = '명단을 불러오지 못했어요.'; $('namesEmpty').hidden = $('sEmpty').hidden = false; return; }
   students = data.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  drawPick(); drawRoster();
+  drawPick(); drawRoster(); drawTalent();
 }
 
 function chips(box, list, cur, all, onPick) {
@@ -368,6 +394,79 @@ function logout() {
   show('login'); render(); loadStudents();
 }
 $('rosterTile').addEventListener('click', e => { e.preventDefault(); $('roster').scrollIntoView({ behavior: 'smooth' }); });
+document.querySelectorAll('[data-jump]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); $(a.dataset.jump).scrollIntoView({ behavior: 'smooth' }); }));
+
+// 달란트
+let logs = [], talCls = '';
+const totals = () => { const t = {}; for (const l of logs) t[l.student_id] = (t[l.student_id] || 0) + l.amount; return t; };
+const fmtDate = d => { const x = new Date(d); return (x.getMonth() + 1) + '/' + x.getDate(); };
+function tSay(t, ok) { $('talMsg').textContent = t; $('talMsg').className = 'msg' + (ok ? ' ok' : ''); }
+async function loadTalents() {
+  if (!sb) return;
+  const { data, error } = await sb.from('talent_logs').select('id,student_id,amount,reason,teacher_name,created_at').order('created_at', { ascending: false }).limit(5000);
+  if (error) { tSay('달란트 기록을 불러오지 못했어요.'); return; }
+  logs = data; drawTalent(); drawMyTalent();
+}
+async function giveTalent(ids, amount) {
+  if (!ids.length) return;
+  try {
+    await rpc('talent_add', { p_token: me.token, p_student_ids: ids, p_amount: amount, p_reason: clean($('talReason').value) });
+    const who = ids.length === 1 ? (students.find(s => s.id === ids[0]) || {}).name + ' 학생' : ids.length + '명';
+    tSay(who + '에게 달란트 ' + (amount > 0 ? '+' : '') + amount + '개를 기록했어요.', true);
+    await loadTalents();
+  } catch (e) { tSay(e.message); if (/다시 로그인/.test(e.message)) logout(); }
+}
+function drawTalent() {
+  if (!me || me.role !== 'teacher') return;
+  const cl = classes();
+  if (!cl.includes(talCls)) talCls = cl[0] || '';
+  chips($('talChips'), cl, talCls, false, v => { talCls = v; drawTalent(); });
+  const t = totals(), body = $('talBody'); body.textContent = '';
+  const list = students.filter(s => clsOf(s) === talCls);
+  $('talEmpty').hidden = students.length > 0;
+  $('talAll').hidden = !list.length;
+  for (const s of list) {
+    const r = el('div', 'tal');
+    r.append(el('span', 'nm', s.name), el('span', 'sum', (t[s.id] || 0) + '개'));
+    for (const n of [-1, 1, 5]) {
+      const b = el('button', 'mini' + (n > 0 ? ' plus' : ''), (n > 0 ? '+' : '−') + Math.abs(n)); b.type = 'button';
+      b.setAttribute('aria-label', s.name + ' 달란트 ' + n);
+      b.addEventListener('click', async () => { b.disabled = true; await giveTalent([s.id], n); b.disabled = false; });
+      r.append(b);
+    }
+    body.append(r);
+  }
+  const ul = $('talLog'); ul.textContent = '';
+  const names = Object.fromEntries(students.map(s => [s.id, s.name]));
+  for (const l of logs.filter(l => names[l.student_id]).slice(0, 15)) {
+    const li = el('li');
+    const left = el('span', '', fmtDate(l.created_at) + ' ' + names[l.student_id] + ' ' + (l.amount > 0 ? '+' : '') + l.amount + (l.reason ? ' · ' + l.reason : ''));
+    const x = el('button', 'x', '되돌리기'); x.type = 'button';
+    x.addEventListener('click', async () => {
+      x.disabled = true;
+      try { await rpc('talent_delete', { p_token: me.token, p_id: l.id }); tSay('기록을 되돌렸어요.', true); await loadTalents(); }
+      catch (e) { tSay(e.message); x.disabled = false; }
+    });
+    li.append(left, x); ul.append(li);
+  }
+}
+$('talAll').addEventListener('click', async () => {
+  const b = $('talAll'); b.disabled = true;
+  await giveTalent(students.filter(s => clsOf(s) === talCls).map(s => s.id), 1);
+  b.disabled = false;
+});
+function drawMyTalent() {
+  if (!me || me.role !== 'student') return;
+  const mine = logs.filter(l => l.student_id === me.id);
+  $('myTal').textContent = mine.reduce((a, l) => a + l.amount, 0) + '개';
+  const ul = $('myLog'); ul.textContent = '';
+  for (const l of mine.slice(0, 30)) {
+    const li = el('li');
+    li.append(el('span', '', fmtDate(l.created_at) + (l.reason ? ' · ' + l.reason : '')), el('small', '', (l.amount > 0 ? '+' : '') + l.amount + '개'));
+    ul.append(li);
+  }
+  $('myLogEmpty').hidden = mine.length > 0;
+}
 document.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', logout));
 
 render();
