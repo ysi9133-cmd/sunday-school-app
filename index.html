@@ -171,6 +171,18 @@ a.tile{color:inherit;text-decoration:none}
       <h4 style="margin:22px 0 0;font-size:15px;color:#2563c9">최근 기록</h4>
       <ul class="list" id="talLog"></ul>
     </div>
+    <div class="card" id="admin" hidden>
+      <h3 style="font-size:24px">관리자 <span class="badge" style="vertical-align:middle;margin:0 0 0 6px">관리자</span></h3>
+      <label for="tcode">선생님 확인 코드</label>
+      <div class="addrow" style="grid-template-columns:minmax(0,1fr) auto;margin-top:0">
+        <input id="tcode" maxlength="20" aria-label="선생님 확인 코드">
+        <button class="go small" type="button" id="tcodeSave">바꾸기</button>
+      </div>
+      <div class="hint">새 선생님이 가입할 때 넣는 코드예요.</div>
+      <h4 style="margin:20px 0 0;font-size:15px;color:#2563c9">선생님 목록</h4>
+      <div id="tList"></div>
+      <div class="msg" id="admMsg" role="status"></div>
+    </div>
     <div class="card" id="roster">
       <h3 style="font-size:24px">주일학교 전체 명단 <span id="sCount" style="color:#2563c9"></span></h3>
       <p class="hint" style="font-size:14px;margin-top:6px">새 친구가 오면 이름과 반을 적고 "새 친구 추가"를 눌러 주세요.</p>
@@ -184,6 +196,17 @@ a.tile{color:inherit;text-decoration:none}
       <div class="chips" id="tChips"></div>
       <div id="rosterBody"></div>
       <p class="empty" id="sEmpty">아직 명단에 학생이 없어요. 위에서 이름과 반을 넣고 추가해 주세요.</p>
+    </div>
+    <div id="claimBox" style="margin-top:18px">
+      <button class="link" type="button" id="claimOpen" style="color:#fff;opacity:.85">관리자 코드 입력</button>
+      <div class="card" id="claimCard" hidden>
+        <label for="acode" style="margin-top:0">관리자 코드</label>
+        <div class="addrow" style="grid-template-columns:minmax(0,1fr) auto;margin-top:0">
+          <input id="acode" type="password" maxlength="20" inputmode="numeric" aria-label="관리자 코드">
+          <button class="go small" type="button" id="claimGo">확인</button>
+        </div>
+        <div class="msg" id="claimMsg" role="status"></div>
+      </div>
     </div>
   </section>
 
@@ -254,20 +277,23 @@ $('form').addEventListener('submit', async e => {
     const r = mode === 'join'
       ? await rpc('teacher_signup', { p_name: name, p_pw: pin, p_code: $('code').value.trim() })
       : await rpc('teacher_login', { p_name: name, p_pw: pin });
-    enterTeacher(r.token, r.name);
+    enterTeacher(r.token, r.name, r.is_admin);
   } catch (err) { say(err.message); }
   finally { btn.disabled = false; }
 });
 
 function show(id) { for (const s of ['login', 'teacher', 'student']) $(s).hidden = s !== id; window.scrollTo(0, 0); }
 
-function enterTeacher(token, name) {
-  me = { role: 'teacher', token, name };
+function enterTeacher(token, name, isAdmin) {
+  me = { role: 'teacher', token, name, isAdmin: !!isAdmin };
   saveSession(me);
   $('pin').value = ''; $('code').value = '';
   $('tWho').textContent = name + ' 선생님';
   $('tHello').textContent = name + ' 선생님, 환영합니다!';
   show('teacher');
+  $('admin').hidden = !me.isAdmin; $('claimBox').hidden = me.isAdmin;
+  $('tWho').textContent = name + (me.isAdmin ? ' 관리자' : ' 선생님');
+  if (me.isAdmin) loadAdmin();
   loadStudents().then(loadTalents);
 }
 function enterStudent(s) {
@@ -467,6 +493,62 @@ function drawMyTalent() {
   }
   $('myLogEmpty').hidden = mine.length > 0;
 }
+// 관리자
+let tSure = null, tReset = null;
+function mSay(t, ok) { $('admMsg').textContent = t; $('admMsg').className = 'msg' + (ok ? ' ok' : ''); }
+async function loadAdmin() {
+  try {
+    const d = await rpc('admin_overview', { p_token: me.token });
+    $('tcode').value = d.teacher_code || '';
+    drawTeachers(d.teachers || []);
+  } catch (e) { mSay(e.message); }
+}
+function drawTeachers(list) {
+  const box = $('tList'); box.textContent = '';
+  for (const t of list) {
+    const r = el('div', 'row');
+    const self = t.name === me.name;
+    r.append(el('span', 'nm', t.name + (t.is_admin ? ' ★' : '') + (self ? ' (나)' : '')));
+    if (tReset === t.id) {
+      const pw = el('input'); pw.type = 'password'; pw.placeholder = '새 비밀번호 (4자 이상)'; pw.maxLength = 30; pw.setAttribute('aria-label', t.name + ' 새 비밀번호');
+      const ok = el('button', 'mini save', '저장'), no = el('button', 'mini', '취소'); ok.type = no.type = 'button';
+      ok.addEventListener('click', () => admAct(() => rpc('admin_reset_password', { p_token: me.token, p_id: t.id, p_pw: pw.value }), t.name + ' 선생님 비밀번호를 바꿨어요.', () => { tReset = null; }));
+      no.addEventListener('click', () => { tReset = null; drawTeachers(list); });
+      r.append(pw, ok, no);
+    } else {
+      const rp = el('button', 'mini', '비밀번호 초기화'); rp.type = 'button';
+      rp.addEventListener('click', () => { tReset = t.id; tSure = null; drawTeachers(list); });
+      r.append(rp);
+      if (!self) {
+        const ad = el('button', 'mini', t.is_admin ? '관리자 해제' : '관리자 지정'); ad.type = 'button';
+        ad.addEventListener('click', () => admAct(() => rpc('admin_set_admin', { p_token: me.token, p_id: t.id, p_on: !t.is_admin }), t.name + ' 선생님 권한을 바꿨어요.'));
+        const del = el('button', 'mini del' + (tSure === t.id ? ' sure' : ''), tSure === t.id ? '정말 삭제' : '삭제'); del.type = 'button';
+        del.addEventListener('click', () => {
+          if (tSure !== t.id) { tSure = t.id; drawTeachers(list); return; }
+          admAct(() => rpc('admin_delete_teacher', { p_token: me.token, p_id: t.id }), t.name + ' 선생님 계정을 지웠어요.', () => { tSure = null; });
+        });
+        r.append(ad, del);
+      }
+    }
+    box.append(r);
+  }
+}
+async function admAct(fn, okText, after) {
+  try { await fn(); if (after) after(); mSay(okText, true); await loadAdmin(); }
+  catch (e) { mSay(e.message); if (/다시 로그인/.test(e.message)) logout(); }
+}
+$('tcodeSave').addEventListener('click', () => admAct(() => rpc('admin_set_teacher_code', { p_token: me.token, p_code: $('tcode').value }), '선생님 확인 코드를 바꿨어요.'));
+$('claimOpen').addEventListener('click', () => { $('claimCard').hidden = !$('claimCard').hidden; if (!$('claimCard').hidden) $('acode').focus(); });
+$('claimGo').addEventListener('click', async () => {
+  const b = $('claimGo'); b.disabled = true;
+  try {
+    await rpc('admin_claim', { p_token: me.token, p_code: $('acode').value.trim() });
+    $('acode').value = ''; $('claimCard').hidden = true;
+    enterTeacher(me.token, me.name, true);
+    $('admin').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { $('claimMsg').textContent = e.message; $('claimMsg').className = 'msg'; }
+  finally { b.disabled = false; }
+});
 document.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', logout));
 
 render();
@@ -481,7 +563,7 @@ render();
   try {
     if (saved && saved.role === 'teacher' && saved.token) {
       const r = await rpc('teacher_me', { p_token: saved.token });
-      if (r && r.name) enterTeacher(saved.token, r.name); else saveSession(null);
+      if (r && r.name) enterTeacher(saved.token, r.name, r.is_admin); else saveSession(null);
     } else if (saved && saved.role === 'student') {
       const s = students.find(x => x.id === saved.id);
       if (s) enterStudent(s); else saveSession(null);
