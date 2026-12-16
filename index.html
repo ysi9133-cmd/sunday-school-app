@@ -53,6 +53,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .tal{display:flex;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
 .tal .nm{flex:1;font-size:17px;font-weight:700}
 .tal .sum{min-width:3.2em;text-align:end;font-weight:700;color:#b07800;font-size:17px}
+select.mini{border:2px solid var(--line);padding:0 8px}
 .mini.plus{background:#fff3cc;color:#3a2a00}
 .big{font-family:Jua,sans-serif;font-size:30px!important;color:#b07800!important}
 .list li .x{border:0;background:none;color:var(--soft);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;min-height:32px}
@@ -277,22 +278,23 @@ $('form').addEventListener('submit', async e => {
     const r = mode === 'join'
       ? await rpc('teacher_signup', { p_name: name, p_pw: pin, p_code: $('code').value.trim() })
       : await rpc('teacher_login', { p_name: name, p_pw: pin });
-    enterTeacher(r.token, r.name, r.is_admin);
+    enterTeacher(r.token, r.name, r.is_admin, r.title);
   } catch (err) { say(err.message); }
   finally { btn.disabled = false; }
 });
 
 function show(id) { for (const s of ['login', 'teacher', 'student']) $(s).hidden = s !== id; window.scrollTo(0, 0); }
 
-function enterTeacher(token, name, isAdmin) {
-  me = { role: 'teacher', token, name, isAdmin: !!isAdmin };
+function enterTeacher(token, name, isAdmin, title) {
+  me = { role: 'teacher', token, name, isAdmin: !!isAdmin, title: title || '선생님' };
   saveSession(me);
   $('pin').value = ''; $('code').value = '';
-  $('tWho').textContent = name + ' 선생님';
-  $('tHello').textContent = name + ' 선생님, 환영합니다!';
+  $('tWho').textContent = name + ' ' + me.title;
+  $('tHello').textContent = name + ' ' + me.title + '님, 환영합니다!';
   show('teacher');
   $('admin').hidden = !me.isAdmin; $('claimBox').hidden = me.isAdmin;
-  $('tWho').textContent = name + (me.isAdmin ? ' 관리자' : ' 선생님');
+  $('tWho').textContent = name + ' ' + me.title + (me.isAdmin ? ' · 관리자' : '');
+  document.querySelector('#teacher .badge').textContent = me.title;
   if (me.isAdmin) loadAdmin();
   loadStudents().then(loadTalents);
 }
@@ -495,6 +497,7 @@ function drawMyTalent() {
 }
 // 관리자
 let tSure = null, tReset = null;
+const TITLES = ['선생님', '전도사', '목사', '부장', '총무'];
 function mSay(t, ok) { $('admMsg').textContent = t; $('admMsg').className = 'msg' + (ok ? ' ok' : ''); }
 async function loadAdmin() {
   try {
@@ -509,6 +512,11 @@ function drawTeachers(list) {
     const r = el('div', 'row');
     const self = t.name === me.name;
     r.append(el('span', 'nm', t.name + (t.is_admin ? ' ★' : '') + (self ? ' (나)' : '')));
+    const sel = el('select', 'mini'); sel.setAttribute('aria-label', t.name + ' 직분');
+    for (const v of [...new Set([t.title || '선생님', ...TITLES])]) { const o = el('option', '', v); o.value = v; sel.append(o); }
+    sel.value = t.title || '선생님';
+    sel.addEventListener('change', () => admAct(() => rpc('admin_set_title', { p_token: me.token, p_id: t.id, p_title: sel.value }), t.name + ' 님 직분을 ' + sel.value + '(으)로 바꿨어요.', () => { if (self) { me.title = sel.value; saveSession(me); enterTeacher(me.token, me.name, me.isAdmin, me.title); } }));
+    r.append(sel);
     if (tReset === t.id) {
       const pw = el('input'); pw.type = 'password'; pw.placeholder = '새 비밀번호 (4자 이상)'; pw.maxLength = 30; pw.setAttribute('aria-label', t.name + ' 새 비밀번호');
       const ok = el('button', 'mini save', '저장'), no = el('button', 'mini', '취소'); ok.type = no.type = 'button';
@@ -544,7 +552,7 @@ $('claimGo').addEventListener('click', async () => {
   try {
     await rpc('admin_claim', { p_token: me.token, p_code: $('acode').value.trim() });
     $('acode').value = ''; $('claimCard').hidden = true;
-    enterTeacher(me.token, me.name, true);
+    enterTeacher(me.token, me.name, true, me.title);
     $('admin').scrollIntoView({ behavior: 'smooth' });
   } catch (e) { $('claimMsg').textContent = e.message; $('claimMsg').className = 'msg'; }
   finally { b.disabled = false; }
@@ -563,7 +571,7 @@ render();
   try {
     if (saved && saved.role === 'teacher' && saved.token) {
       const r = await rpc('teacher_me', { p_token: saved.token });
-      if (r && r.name) enterTeacher(saved.token, r.name, r.is_admin); else saveSession(null);
+      if (r && r.name) enterTeacher(saved.token, r.name, r.is_admin, r.title); else saveSession(null);
     } else if (saved && saved.role === 'student') {
       const s = students.find(x => x.id === saved.id);
       if (s) enterStudent(s); else saveSession(null);
