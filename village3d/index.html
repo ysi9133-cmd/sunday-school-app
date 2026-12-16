@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>눈 덮인 통나무집</title>
+<meta name="claude:search" content="눈 내리는 밤, 지붕에 눈이 쌓이고 창문에 따뜻한 불이 켜진 통나무집 한 채를 3D로 보여 주는 미리보기입니다. 손가락이나 마우스로 집을 돌려 보고 확대할 수 있습니다. 전나무와 크리스마스트리, 굴뚝 연기, 내리는 눈이 함께 있습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b1630;overflow:hidden;font-family:Jua,system-ui,sans-serif;color:#fff}
+canvas{display:block;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+h1{margin:0;font-weight:400;font-size:clamp(26px,6vw,40px);line-height:1.05;text-shadow:0 2px 12px #0008}
+#sub{margin:6px 0 0;font-size:15px;opacity:.85}
+#bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#hint{font-size:14px;opacity:.85;text-shadow:0 1px 6px #000a}
+#btns{display:flex;gap:8px}
+button{pointer-events:auto;font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:22px;border:0;background:#ffffffe6;color:#1d2a4a;cursor:pointer}
+button[aria-pressed=false]{background:#ffffff40;color:#fff}
+button:focus-visible{outline:3px solid #ffcf6a;outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:20px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="load">집을 짓는 중…</div>
+<div id="ui">
+  <div><h1>눈 덮인 통나무집</h1><p id="sub">우리 마을에 들어갈 첫 번째 집 (미리보기)</p></div>
+  <div id="bar">
+    <span id="hint">한 손가락으로 돌리고, 두 손가락으로 크게 보세요</span>
+    <span id="btns"><button id="bLight" aria-pressed="true">불 켜기</button><button id="bSnow" aria-pressed="true">눈 내리기</button></span>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createSnowyCabin, createSnowyPine } from './cabin3d.js';
+{
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const sky = '#0d1b3c';
+scene.background = new THREE.Color(sky);
+scene.fog = new THREE.Fog(sky, 14, 34);
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+const dist = Math.max(12.5, 3.4 / (Math.tan(0.35) * camera.aspect));
+camera.position.set(0.55, 0.36, 0.76).normalize().multiplyScalar(dist).add(new THREE.Vector3(0, 1.4, 0));
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 2, 0);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 6; controls.maxDistance = 28;
+controls.maxPolarAngle = 1.45; controls.minPolarAngle = 0.3;
+controls.autoRotate = true; controls.autoRotateSpeed = 0.6;
+controls.addEventListener('start', () => (controls.autoRotate = false));
+
+scene.add(new THREE.HemisphereLight('#7c93d6', '#1b2440', 0.9));
+const moon = new THREE.DirectionalLight('#a9c0ff', 1.3);
+moon.position.set(-7, 12, 5);
+moon.castShadow = true;
+moon.shadow.mapSize.set(2048, 2048);
+Object.assign(moon.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
+moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.02;
+scene.add(moon);
+
+// 눈 땅
+const gg = new THREE.CircleGeometry(30, 96, 0, Math.PI * 2);
+gg.rotateX(-Math.PI / 2);
+const pos = gg.attributes.position;
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i), d = Math.hypot(x, z);
+  const k = Math.min(1, Math.max(0, (d - 4) / 4));
+  pos.setY(i, k * (Math.sin(x * 0.6) * Math.cos(z * 0.5) * 0.35 + Math.sin(x * 0.23 + z * 0.31) * 0.5));
+}
+gg.computeVertexNormals();
+const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: '#e9f0fb', roughness: 0.85, emissive: '#22335a', emissiveIntensity: 0.3 }));
+ground.receiveShadow = true;
+scene.add(ground);
+
+const cabin = createSnowyCabin(THREE);
+scene.add(cabin.group);
+
+const trees = [];
+for (const [x, z, h, deco] of [[-5.2, -2.5, 3.6], [-6.5, 1.5, 2.8], [5.6, -3.2, 3.9], [4.2, -6, 3], [-3.2, -6.2, 3.3], [7.5, 1, 2.6], [-5, 4.2, 2.8, true]]) {
+  const t = createSnowyPine(THREE, { height: h, decorated: deco, seed: Math.round(x * 13 + z * 7 + 50) });
+  t.position.set(x, 0, z);
+  scene.add(t); trees.push(t);
+}
+
+// 별
+{
+  const n = 600, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, e = 0.15 + Math.random() * 1.2, r = 45;
+    p.set([Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r], i * 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.18, fog: false })));
+}
+
+// 내리는 눈
+const dot = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.5, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
+const N = 1800, sp = new Float32Array(N * 3), sv = new Float32Array(N);
+for (let i = 0; i < N; i++) {
+  sp.set([(Math.random() - 0.5) * 30, Math.random() * 14, (Math.random() - 0.5) * 30], i * 3);
+  sv[i] = 0.5 + Math.random() * 0.7;
+}
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: dot, size: 0.12, transparent: true, depthWrite: false, opacity: 0.9 }));
+scene.add(snow);
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+const toggle = (id, fn) => {
+  const b = document.getElementById(id);
+  b.addEventListener('click', () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); fn(v); });
+};
+toggle('bLight', (v) => cabin.setLights(v));
+toggle('bSnow', (v) => (snow.visible = v));
+
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (snow.visible) {
+    for (let i = 0; i < N; i++) {
+      let y = sp[i * 3 + 1] - sv[i] * dt;
+      if (y < 0) y += 14;
+      sp[i * 3 + 1] = y;
+      sp[i * 3] += Math.sin(t * 0.8 + i) * 0.004;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+  cabin.update(t);
+  trees.forEach((tr) => tr.userData.update(t));
+  controls.update();
+  renderer.render(scene, camera);
+}
+window.__step = frame; window.__cam = (x, y, z) => { camera.position.set(x, y, z); controls.update(); };
+document.getElementById('load').remove();
+if (!location.search.includes('still')) renderer.setAnimationLoop(frame);
+}
+</script>
+</body>
+</html>
