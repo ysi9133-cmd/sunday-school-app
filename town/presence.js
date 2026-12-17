@@ -24,12 +24,12 @@ export function createPresence(sb, me, { onJoin, onLeave, onMove, onEmote }) {
     if (ch) { try { sb.removeChannel(ch); } catch (e) {} ch = null; }
     onLeave(null, new Set());
   }
-  function send(now, x, z, h, moving, sit) {
+  function send(now, x, z, h, moving, sit, y = 0) {
     if (!ready) return;
-    const key = x.toFixed(2) + z.toFixed(2) + h.toFixed(1) + (moving ? 1 : 0) + (sit ? 1 : 0);
+    const key = x.toFixed(2) + z.toFixed(2) + h.toFixed(1) + (moving ? 1 : 0) + (sit ? 1 : 0) + y.toFixed(1);
     if (now - lastSent < (key === lastPos ? 3000 : 160)) return;
     lastSent = now; lastPos = key;
-    ch.send({ type: 'broadcast', event: 'mv', payload: { id: me.id, x: +x.toFixed(2), z: +z.toFixed(2), h: +h.toFixed(2), m: moving ? 1 : 0, s: sit ? 1 : 0 } }).catch(() => {});
+    ch.send({ type: 'broadcast', event: 'mv', payload: { id: me.id, x: +x.toFixed(2), z: +z.toFixed(2), h: +h.toFixed(2), m: moving ? 1 : 0, s: sit ? 1 : 0, y: +y.toFixed(2) } }).catch(() => {});
   }
   function emote(name, text) {
     if (!ready) return;

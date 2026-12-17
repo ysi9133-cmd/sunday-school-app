@@ -442,8 +442,17 @@ export function createSheep(THREE, opts = {}) {
   let sitting = false;
   function sit(on) { sitting = !!on; }
   const baseUpdate = update;
+  let airborne = false;
+  function setAir(on) { airborne = !!on; }
   function update2(dt, t, speed) {
     baseUpdate(dt, t, speed);
+    if (airborne) {
+      // 점프: 다리는 모으고 팔은 위로
+      legs[0].rotation.x = THREE.MathUtils.lerp(legs[0].rotation.x, -0.55, 0.35);
+      legs[1].rotation.x = THREE.MathUtils.lerp(legs[1].rotation.x, 0.45, 0.35);
+      for (const a of arms) a.rotation.z = THREE.MathUtils.lerp(a.rotation.z, a.userData.sx * 1.5, 0.3);
+      root.rotation.z = 0;
+    }
     if (bubble) {
       bubbleT -= dt;
       bubble.material.opacity = Math.min(1, bubbleT * 3);
@@ -451,7 +460,7 @@ export function createSheep(THREE, opts = {}) {
     }
   }
 
-  return { group, update: update2, emote, setLook, setName, say, sit, get sitting() { return sitting; }, get look() { return lookNow; }, head, facePoint };
+  return { group, update: update2, emote, setLook, setName, say, sit, setAir, get sitting() { return sitting; }, get look() { return lookNow; }, head, facePoint };
 }
 
 function rounded(geo, r) {

@@ -373,6 +373,7 @@ export function buildChurchHall(THREE) {
   const scene = new THREE.Group();
   const updates = [];
   const colliders = { circles: [], boxes: [] };
+  const platforms = [], cushions = [];
   const H = 8.5;
   const floorTex = T.planks.clone(); floorTex.needsUpdate = true; floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10, 14);
   const wallTex = T.plaster.clone(); wallTex.needsUpdate = true; wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping;
@@ -409,6 +410,9 @@ export function buildChurchHall(THREE) {
     box(THREE, 18.2, 0.12, 0.2, m.darkWood, 0, 0.62, STAGE_Z, scene);
     colliders.boxes.push({ minX: -9, maxX: -6, minZ: HALL.minZ, maxZ: STAGE_Z });
     colliders.boxes.push({ minX: 6, maxX: 9, minZ: HALL.minZ, maxZ: STAGE_Z });
+    // 무대와 계단은 점프해서 올라가요 (높이가 있는 바닥)
+    platforms.push({ minX: -9, maxX: 9, minZ: HALL.minZ, maxZ: STAGE_Z, top: 0.6, wood: true });
+    platforms.push({ minX: -6, maxX: 6, minZ: STAGE_Z, maxZ: STAGE_Z + 0.9, top: 0.3, wood: true });
     // 강대상
     const pul = new THREE.Group(); pul.position.set(0, 0.6, HALL.minZ + 4.2); scene.add(pul);
     box(THREE, 1.6, 1.4, 0.9, new THREE.MeshStandardMaterial({ map: T.wood, color: '#b47c48', roughness: 0.8 }), 0, 0.7, 0, pul);
@@ -486,6 +490,8 @@ export function buildChurchHall(THREE) {
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2, c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.2, 14), new THREE.MeshStandardMaterial({ color: cols[i % 6], roughness: 1 }));
       c.position.set(Math.cos(a) * 3.4, 0.12, 6 + Math.sin(a) * 3.4); c.scale.z = 0.85; c.castShadow = true; scene.add(c);
+      // 방석에 앉으면 가운데를 바라봐요
+      cushions.push({ x: c.position.x, z: c.position.z, y: 0.2, face: Math.atan2(-Math.cos(a), -Math.sin(a)), back: [Math.cos(a) * 0.9, Math.sin(a) * 0.9] });
     }
   }
   // 왼쪽 벽: 선생님 게시판 + "주일학교" 현수막
@@ -586,6 +592,39 @@ export function buildChurchHall(THREE) {
     for (let i = 0; i < 8; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshStandardMaterial({ color: ['#e53935', '#fb8c00', '#fdd835', '#7cb342'][i % 4] })); f.position.set(Math.cos(i * 0.8) * 0.35, 0.55 + (i % 2) * 0.15, Math.sin(i * 0.8) * 0.35); basket.add(f); }
     for (const [x, z] of [[3.2, STAGE_Z - 1.2], [9.5, STAGE_Z + 1]]) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshStandardMaterial({ color: '#e07b24' })); p.scale.y = 0.75; p.position.set(x, x > 5 ? 0.3 : 0.9, z); au.add(p); }
   }
+  // 오른쪽 벽 앞: 반 순위표 (이번 달 출석·달란트)
+  const rankSpot = [11.2, 2];
+  const rankCanvas = document.createElement('canvas'); rankCanvas.width = 640; rankCanvas.height = 420;
+  const rankTex = new THREE.CanvasTexture(rankCanvas); rankTex.colorSpace = THREE.SRGBColorSpace; rankTex.anisotropy = 4;
+  {
+    const rb = new THREE.Group(); rb.position.set(13.4, 0, 2); rb.rotation.y = -Math.PI / 2; scene.add(rb);
+    rb.add(ttMesh(new RoundedBoxGeometry(4.3, 3.0, 0.16, 2, 0.08), 'tan')).position.set(0, 2.5, 0);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 2.63), new THREE.MeshStandardMaterial({ map: rankTex, roughness: 0.9 }));
+    face.position.set(0, 2.5, 0.09); rb.add(face);
+    for (const px of [-1.8, 1.8]) rb.add(ttMesh(new RoundedBoxGeometry(0.18, 1.2, 0.14, 2, 0.05), 'brown')).position.set(px, 0.6, -0.04);
+    const tp = signBoard('🏆 우리 반 순위', { w: 2.4, h: 0.5, y: 4.35, posts: 0, postH: 0, sw: 'yellow', bg: '#fff3c4', border: '#f0c24a' }); rb.add(tp);
+    colliders.boxes.push({ minX: 13.0, maxX: 13.9, minZ: -0.3, maxZ: 4.3 });
+  }
+  function setRanking(r) {
+    const x = rankCanvas.getContext('2d'), w = 640, h = 420;
+    x.fillStyle = '#fffaf0'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#5a3418'; x.font = '40px Jua, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText((r && r.month ? r.month + '월 ' : '이번 달 ') + '출석 · 달란트', w / 2, 40);
+    const list = (r && r.classes) || [];
+    if (!list.length) { x.font = '34px Jua, sans-serif'; x.fillStyle = '#8a7a66'; x.fillText('아직 기록이 없어요', w / 2, h / 2); rankTex.needsUpdate = true; return; }
+    const medals = ['🥇', '🥈', '🥉'];
+    list.slice(0, 6).forEach((c, i) => {
+      const y = 100 + i * 52;
+      x.fillStyle = i % 2 ? '#fff3dc' : '#ffe9c2'; x.beginPath(); x.roundRect(20, y - 24, w - 40, 48, 14); x.fill();
+      x.textAlign = 'left'; x.fillStyle = '#3a2a10'; x.font = '32px Jua, sans-serif';
+      x.fillText((medals[i] || (i + 1) + '.') + ' ' + c.cls, 36, y + 2);
+      x.textAlign = 'right'; x.font = '28px Jua, sans-serif'; x.fillStyle = '#2f7d3a';
+      x.fillText('출석 ' + c.attend, w - 190, y + 2);
+      x.fillStyle = '#b07800'; x.fillText('★ ' + c.talent, w - 36, y + 2);
+    });
+    rankTex.needsUpdate = true;
+  }
+  setRanking(null);
   // 조명: 천장 등
   const lights = [];
   {
@@ -600,9 +639,9 @@ export function buildChurchHall(THREE) {
   }
   // 바깥 벽 (방 경계)
   return {
-    group: scene, updateWalls: shell.updateWalls, colliders, seats, setBoardCount,
+    group: scene, updateWalls: shell.updateWalls, colliders, seats, cushions, platforms, setBoardCount, setRanking,
     bounds: { minX: HALL.minX + 0.5, maxX: HALL.maxX - 0.5, minZ: HALL.minZ + 0.5, maxZ: HALL.maxZ - 0.6 },
-    spots: { spawn: [0, HALL.maxZ - 2.5], exit: [0, HALL.maxZ - 1.2], stamp: [0, STAGE_Z + 2.6], board: boardSpot, scroll: scrollSpot, pastor: [4.6, STAGE_Z + 2.4], stageZ: STAGE_Z },
+    spots: { spawn: [0, HALL.maxZ - 2.5], exit: [0, HALL.maxZ - 1.2], stamp: [0, STAGE_Z + 2.6], board: boardSpot, scroll: scrollSpot, pastor: [4.6, STAGE_Z + 2.4], stageZ: STAGE_Z, rank: rankSpot },
     update: (t, cam) => updates.forEach((f) => f(t, cam)),
   };
 }

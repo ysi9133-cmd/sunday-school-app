@@ -27,7 +27,7 @@ export function signBoard(text, { w = 1.6, h = 0.55, d = 0.12, posts = 1, postH 
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat); face.position.set(0, y, d / 2 + 0.006); g.add(face);
   if (both) { const back = face.clone(); back.rotation.y = Math.PI; back.position.z = -d / 2 - 0.006; g.add(back); }
   const ph = postH ?? y + h / 2 - 0.05;
-  const xs = posts === 2 ? [-w / 2 + 0.1, w / 2 - 0.1] : [0];
+  const xs = posts === 2 ? [-w / 2 + 0.1, w / 2 - 0.1] : posts === 0 ? [] : [0];
   for (const px of xs) {
     const p = ttMesh(new RoundedBoxGeometry(0.16, ph, 0.14, 2, 0.05), 'brown');
     p.position.set(px, ph / 2, -d / 2 - 0.075); g.add(p);

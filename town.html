@@ -27,6 +27,8 @@ button.pill:active{transform:scale(.96)}
 #title{font-family:Jua,sans-serif;font-weight:400;font-size:17px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #tr{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:center}
 #star{color:#ffe08a}
+#tr{flex-direction:column;align-items:flex-end}
+.trRow{display:flex;gap:8px}
 #side{position:absolute;right:max(10px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
 .round{width:58px;height:58px;border-radius:20px;border:1px solid var(--line);background:var(--glass);color:#fff;display:grid;place-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:0;font-size:12px;font-weight:700;line-height:1.1;white-space:nowrap}
 .round b{display:block;font-size:24px;line-height:1;margin-bottom:2px;font-weight:400}
@@ -129,6 +131,62 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
 #load p{font-family:Jua,sans-serif;font-size:22px;margin:8px 0 0}
 #load .btn{margin-top:16px}
 .nipple{pointer-events:none}
+
+.pill.icon{padding:0;width:44px;justify-content:center;font-size:19px}
+#bJump{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(80px,calc(env(safe-area-inset-bottom) + 72px));width:76px;height:76px;border-radius:50%;border:3px solid rgba(255,255,255,.7);background:rgba(255,204,51,.92);color:#3a2a00;font-size:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:0}
+#bJump span{font-family:Jua,sans-serif;font-size:14px;margin-top:2px}
+#bJump:active{transform:scale(.92)}
+@media (pointer:fine){#bJump{width:60px;height:60px;font-size:24px}}
+#tut{position:absolute;left:50%;top:max(110px,calc(env(safe-area-inset-top) + 100px));transform:translateX(-50%);width:min(92vw,420px);background:#fffaf2;color:var(--ink);border-radius:20px;padding:12px 16px;border:3px solid var(--sun);box-shadow:0 10px 30px rgba(0,0,0,.35);animation:up .25s ease-out;text-align:center}
+#tut h3{font-size:22px;margin:2px 0}
+#tut p{margin:4px 0 8px;font-weight:700;font-size:16px}
+#tut .tstep{font-size:12px;color:var(--soft);font-weight:700}
+#tut .btn{min-height:36px;font-size:13px}
+#photoBar{position:absolute;inset:0;pointer-events:none}
+#photoBar .pframe{position:absolute;inset:12% 6% 18%;border:4px dashed rgba(255,255,255,.7);border-radius:20px}
+#photoBar button{pointer-events:auto}
+#pShot{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:84px;height:84px;border-radius:50%;border:6px solid #fff;background:#ff7a59;font-size:34px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#pClose{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+#flash{position:fixed;inset:0;background:#fff;pointer-events:none;animation:flash .45s ease-out forwards;z-index:30}
+@keyframes flash{from{opacity:.9}to{opacity:0}}
+.photoView,.doodleView{width:100%;border-radius:14px;display:block;margin:4px 0 8px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.row2 .btn{min-height:52px;font-size:17px}
+#lock{position:fixed;inset:0;z-index:45;background:radial-gradient(circle at 50% 40%,#3b5bb0,#14254f);display:grid;place-items:center;padding:20px;text-align:center}
+#lock .lbox{background:#fffaf2;color:var(--ink);border-radius:26px;padding:24px 22px;max-width:420px}
+#lock .ls{font-size:60px}
+#lock h2{font-size:26px;margin:6px 0}
+#lock p{font-weight:700;margin:6px 0}
+#lock .lu{color:#b07800;font-family:Jua,sans-serif;font-size:20px;font-weight:400}
+.verse.big{font-size:21px;line-height:1.75;text-align:center;padding:20px 16px}
+.grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0}
+.grades button{min-height:62px;border-radius:16px;border:2px solid #e3e7ef;background:#fff;font-family:Jua,sans-serif;font-size:20px;color:var(--ink)}
+.grades button:first-child{grid-column:span 2;background:#fff3d6}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--soft)}
+.chk input{width:20px;height:20px}
+.notes li{background:#fff8d8;border-radius:14px;padding:10px 12px;margin-bottom:8px;border-top:0}
+.notes .nb{font-size:17px;font-weight:700;margin:2px 0 6px;white-space:pre-wrap}
+.notes .nf{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:13px}
+.amen{margin-left:auto;border:0;border-radius:999px;background:#eef1f7;color:var(--ink);font-weight:700;font-size:14px;min-height:38px;padding:0 12px}
+.amen.on{background:#ffe08a}
+.rank li{display:flex;align-items:center;gap:10px;font-size:17px}
+.rank .rk{width:34px;text-align:center;font-size:22px}
+.rank small{color:var(--soft)}
+.rank .rv{margin-left:auto;display:flex;gap:10px;font-weight:700}
+.rank .att{color:#2f7d3a}.rank .tal{color:#b07800}
+.rank li.mine{background:#fff6d1;border-radius:12px}
+.stk li{display:flex;align-items:center;gap:10px}
+.stkPick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.stkPick button{border:3px solid #e3e7ef;border-radius:14px;background:#fff;display:flex;flex-direction:column;align-items:center;padding:4px 0;font-size:12px;font-weight:700;color:var(--ink)}
+.stkPick button.on{border-color:var(--sun);background:#fff6d1}
+.pad{display:flex;flex-direction:column;gap:8px}
+.padCanvas{width:100%;aspect-ratio:4/3;border-radius:14px;border:3px solid #e8d9b8;background:#fffdf6;touch-action:none;cursor:crosshair}
+.padCols{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.padCols button{aspect-ratio:1;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #e3e7ef;padding:0;min-height:26px}
+.padCols button.on{box-shadow:0 0 0 3px #2f6fe0}
+.padRow{display:flex;gap:6px;flex-wrap:wrap}
+.padRow .btn{flex:1 1 auto;min-height:40px;font-size:14px}
+.padRow .btn.on{background:#2f6fe0;color:#fff}
 </style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","nipplejs":"./vendor/nipplejs.mjs"}}
@@ -145,15 +203,19 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
     <button class="pill" id="bOut" hidden style="background:#2f6fe0;border-color:#2f6fe0">🚪 마을로 나가기</button>
   </div>
   <div id="tr">
-    <span class="pill" id="star" title="남은 달란트">★ 0</span>
-    <button class="pill" id="bExit" aria-label="처음 화면으로">나가기</button>
+    <div class="trRow"><span class="pill" id="star" title="남은 달란트">★ 0</span>
+    <button class="pill" id="bExit" aria-label="처음 화면으로">나가기</button></div>
+    <div class="trRow"><button class="pill icon" id="bPhoto" aria-label="사진 찍기" title="사진 찍기">📷</button>
+    <button class="pill icon" id="bSound" aria-label="소리 켜고 끄기">🔊</button>
+    <button class="pill icon" id="bHelp" aria-label="도움말 다시 보기" title="도움말">❓</button></div>
   </div>
   <div id="side">
     <button class="round" id="bShop"><b>🛍️</b>상점</button>
     <button class="round" id="bCloset"><b>👕</b>옷장</button>
     <button class="round" id="bEdit"><b>🔨</b>꾸미기</button>
     <button class="round" id="bSeason"><b>🌸</b>계절</button>
-    <button class="round" id="bDeco" hidden><b>🎨</b>꾸미기</button>
+    <button class="round" id="bDeco" hidden><b>🎨</b>색·무늬</button>
+    <button class="round" id="bFurn" hidden><b>🛋️</b>가구</button>
   </div>
   <div id="joy" aria-label="조이스틱"></div>
   <div id="joyHint">밀어서 걷기</div>
@@ -163,7 +225,11 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
     <button id="ePray" aria-label="기도하기">🙏</button>
     <button id="eCry" aria-label="울기">😢</button>
   </div>
+  <button id="bJump" aria-label="점프">⤴️<span>점프</span></button>
   <button id="prompt" hidden></button>
+  <div id="tut" hidden role="status"><div class="tstep" id="tutStep"></div><h3 id="tutTitle"></h3><p id="tutText"></p><button class="btn" id="tutSkip">건너뛰기</button></div>
+  <div id="photoBar" hidden><div class="pframe"></div><button id="pClose" class="btn" aria-label="사진 그만 찍기">✕ 그만</button><button id="pShot" aria-label="찰칵">📸</button></div>
+  <div id="flash" hidden></div>
   <div id="talk" hidden role="dialog" aria-live="polite"><div class="tname">양승일 전도사</div><p id="talkText"></p><span class="tnext">눌러서 계속 ▶</span></div>
   <div id="fx" hidden><div class="stamp" id="fxStamp">출석</div><div class="fxt" id="fxText"></div></div>
   <div id="toast" style="opacity:0"></div>
@@ -178,6 +244,7 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
   </div>
 </div>
 <div id="fade"></div>
+<div id="lock" hidden><div class="lbox"><div class="ls">🐑🙏</div><h2>지금은 마을이 잠깐 쉬어요</h2><p id="lockMsg"></p><p class="lu" id="lockUntil"></p><button class="btn gold" onclick="location.href='index.html'">처음 화면으로</button></div></div>
 <div id="sheetWrap" hidden>
   <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div id="sheetHead"><h2 id="sheetTitle"></h2><button id="sheetClose" aria-label="닫기">✕</button></div>

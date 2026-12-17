@@ -129,8 +129,8 @@ export function givenName(full) { const n = String(full || '').trim(); return n.
 export function pastorGreeting(ctx) {
   // ctx: { name, kind('student'|'teacher'), title, bday, otherBdays:[이름], isSunday, attended, quiz:{ref}|null, quizDone, season, hour }
   const teacher = ctx.kind === 'teacher';
-  const call = teacher ? ctx.name + ' ' + (ctx.title || '선생님') + '님' : callName(ctx.name);
-  const nm = teacher ? ctx.name + ' ' + (ctx.title || '선생님') + '님' : givenName(ctx.name);
+  const call = teacher ? ctx.name + ' ' + (ctx.title || '선생님') : callName(ctx.name);
+  const nm = teacher ? ctx.name + ' ' + (ctx.title || '선생님') : givenName(ctx.name);
   const H = ctx.hour;
   const hi = teacher ? [
     `${call}, 오늘도 섬겨 주셔서 감사해요!`, `${call}, 반가워요! 아이들이 기다렸어요.`, `${call}, 수고 많으세요. 힘내세요!`,
@@ -157,8 +157,8 @@ export function pastorGreeting(ctx) {
     lines.push(pick(['올해도 하나님 사랑 가득 받길 기도할게!', '마을에 풍선이랑 케이크가 생겼어. 가서 봐!', '친구들이 방명록에 축하해 줄 거야!']));
   } else lines.push(pick(hi));
   if (!teacher) {
-    if (ctx.isSunday && !ctx.attended) lines.push(pick(['오늘은 주일! 강대상 앞에서 출석 도장 꼭 찍어! ✓', '앗, 출석 도장 아직이지? 앞에 도장대가 있어!', '주일 출석 도장 찍으면 달란트를 받아! ⭐']));
-    else if (ctx.isSunday && ctx.attended) lines.push(pick(['오늘 출석 도장 찍었구나! 최고야! 👍', '예배에 와 줘서 정말 고마워!', '출석 완료! 다음 주일에도 만나자!']));
+    if (!ctx.attended) lines.push(pick(['오늘 출석 도장 찍었니? 강대상 앞 도장대에서 찍어! ✓', '앗, 오늘 출석 도장 아직이지? 앞에 도장대가 있어!', '출석 도장은 하루에 한 번! 찍으면 달란트를 받아! ⭐']));
+    else lines.push(pick(['오늘 출석 도장 찍었구나! 최고야! 👍', ctx.isSunday ? '예배에 와 줘서 정말 고마워!' : '오늘도 와 줘서 고마워!', '출석 완료! 내일도 만나자!']));
     if (ctx.quiz && !ctx.quizDone && Math.random() < 0.7) lines.push(pick([`이번 주 말씀은 ${ctx.quiz.ref}! 책장 옆 두루마리에서 퀴즈 풀어 봐!`, `말씀 퀴즈 풀어 봤니? 왼쪽 앞 두루마리를 눌러 봐! 📜`, `${ctx.quiz.ref} 말씀, 외워 봤어? 퀴즈 맞히면 달란트야!`]));
     else if (ctx.quiz && ctx.quizDone && Math.random() < 0.4) lines.push(pick(['이번 주 말씀 퀴즈 맞혔지? 대단해! 📖', `${ctx.quiz.ref} 말씀을 마음에 꼭 품자!`]));
   }
