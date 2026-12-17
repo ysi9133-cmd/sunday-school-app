@@ -106,8 +106,8 @@ export function createSnowyCabin(THREE, opts = {}) {
     planks: new THREE.MeshStandardMaterial({ map: T.planks, roughness: 0.9 }),
     door: new THREE.MeshStandardMaterial({ color: doorColor, roughness: 0.7 }),
     stone: new THREE.MeshStandardMaterial({ map: T.stone, roughness: 1 }),
-    snow: new THREE.MeshStandardMaterial({ color: '#f3f7ff', roughness: 0.78, emissive: '#2b3a5c', emissiveIntensity: 0.25 }),
-    ice: new THREE.MeshStandardMaterial({ color: '#d6ecff', roughness: 0.15, transparent: true, opacity: 0.8 }),
+    snow: Object.assign(new THREE.MeshStandardMaterial({ color: '#f3f7ff', roughness: 0.78, emissive: '#2b3a5c', emissiveIntensity: 0.25 }), { userData: { snow: true } }),
+    ice: Object.assign(new THREE.MeshStandardMaterial({ color: '#d6ecff', roughness: 0.15, transparent: true, opacity: 0.8 }), { userData: { snow: true } }),
     glass: new THREE.MeshStandardMaterial({ color: '#ffd28a', emissive: '#ffa53a', emissiveIntensity: 1.8, roughness: 0.4 }),
     gold: new THREE.MeshStandardMaterial({ color: '#e8b64a', metalness: 0.8, roughness: 0.3 }),
     green: new THREE.MeshStandardMaterial({ color: '#2f6b3c', roughness: 0.8 }),
@@ -423,6 +423,7 @@ export function createSnowyPine(THREE, opts = {}) {
   const g = new THREE.Group();
   const green = new THREE.MeshStandardMaterial({ color: '#1f4d36', roughness: 0.9 });
   const snow = new THREE.MeshStandardMaterial({ color: '#f3f7ff', roughness: 0.8, emissive: '#2b3a5c', emissiveIntensity: 0.25 });
+  snow.userData.snow = true;
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, height * 0.25, 8), new THREE.MeshStandardMaterial({ color: '#4a2d1a' }));
   trunk.position.y = height * 0.12; trunk.castShadow = true; g.add(trunk);
   const tiers = 4;

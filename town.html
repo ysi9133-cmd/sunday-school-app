@@ -32,7 +32,38 @@ button.pill:active{transform:scale(.96)}
 .round b{display:block;font-size:24px;line-height:1;margin-bottom:2px;font-weight:400}
 .round:active{transform:scale(.94)}
 #emotes{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:10px}
-#emotes button{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--glass);font-size:26px;padding:0;color:#fff;backdrop-filter:blur(8px)}
+#emotes button{width:50px;height:50px;border-radius:50%;border:1px solid var(--line);background:var(--glass);font-size:24px;padding:0;color:#fff;backdrop-filter:blur(8px)}
+#emotes{gap:8px}
+#fade{position:fixed;inset:0;background:#0b1630;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40}
+#fade.on{opacity:1}
+#talk{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(94vw,560px);background:#fffaf2;color:var(--ink);border-radius:22px;padding:14px 18px 12px;box-shadow:0 10px 30px rgba(0,0,0,.4);border:3px solid #2f6fe0;z-index:5;cursor:pointer;animation:up .2s ease-out}
+#talk .tname{position:absolute;top:-16px;left:16px;background:#2f6fe0;color:#fff;font-family:Jua,sans-serif;font-size:16px;border-radius:999px;padding:3px 14px}
+#talk p{margin:6px 0 2px;font-size:18px;font-weight:700;line-height:1.5;min-height:2.6em}
+#talk .tnext{display:block;text-align:right;font-size:13px;color:var(--soft)}
+#fx{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:6}
+#fx .stamp{width:180px;height:180px;border-radius:50%;border:10px solid #e0464f;color:#e0464f;font-family:Jua,sans-serif;font-size:58px;display:grid;place-items:center;transform:rotate(-12deg);background:rgba(255,250,242,.92);animation:stampIn .5s cubic-bezier(.2,1.6,.4,1)}
+#fx .fxt{position:absolute;top:calc(50% + 110px);left:50%;transform:translateX(-50%);background:#ffcc33;color:#3a2a00;font-family:Jua,sans-serif;font-size:24px;border-radius:999px;padding:6px 20px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+@keyframes stampIn{from{transform:rotate(-12deg) scale(2.4);opacity:0}to{transform:rotate(-12deg) scale(1);opacity:1}}
+.swatches{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:6px 0 12px}
+.swatches button{aspect-ratio:1;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #e3e7ef;padding:0;min-height:30px}
+.swatches button.on{box-shadow:0 0 0 3px #2f6fe0}
+.pats{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:6px 0 4px}
+.pats button{border:3px solid #e3e7ef;border-radius:12px;padding:2px;background:#fff;display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;color:var(--ink)}
+.pats button img{width:100%;aspect-ratio:1;border-radius:8px}
+.pats button.on{border-color:#2f6fe0}
+.seasons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0}
+.seasons button{border:3px solid transparent;border-radius:20px;min-height:96px;font-family:Jua,sans-serif;font-size:22px;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.seasons button b{font-size:34px;font-weight:400}
+.seasons button.on{border-color:#2f6fe0}
+.verse{background:#fff6dc;border-radius:16px;padding:14px;font-size:19px;line-height:1.7;font-weight:700;color:#4a3a10;margin:6px 0 10px}
+.verse .ref{display:block;font-family:Jua,sans-serif;font-size:16px;color:#b07800;margin-top:6px;font-weight:400}
+.verse .blank{display:inline-block;min-width:3.2em;border-bottom:3px solid #b07800;color:transparent}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choices button{min-height:56px;border-radius:16px;border:2px solid #e3e7ef;background:#fff;font-size:19px;font-weight:700;color:var(--ink)}
+.choices button.bad{background:#ffe3e0;border-color:#f19a8e;animation:shake .35s}
+.choices button.good{background:#dff5e3;border-color:#5bbf6b}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+input[type=date]{width:100%;font:inherit;font-size:18px;border:2px solid #dfe4ee;border-radius:14px;padding:10px 12px;background:#fff;color:var(--ink)}
 #joy{position:absolute;left:0;bottom:0;width:min(46vw,260px);height:min(42vh,260px)}
 #joyHint{position:absolute;left:max(22px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.35);display:grid;place-items:center;font-size:13px;color:rgba(255,255,255,.7);pointer-events:none;text-align:center;line-height:1.3}
 #prompt{position:absolute;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 86px));transform:translateX(-50%);background:var(--sun);color:#3a2a00;border:0;border-radius:999px;padding:0 22px;min-height:54px;font-family:Jua,sans-serif;font-size:20px;box-shadow:0 8px 24px rgba(0,0,0,.35);animation:pop .25s ease-out}
@@ -110,6 +141,8 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
     <button class="pill" id="bFriends" aria-label="친구 마을 목록">☰ 친구 마을</button>
     <span class="pill" id="title"></span>
     <span id="visitBar" hidden><button class="pill" id="bHome" style="background:#ff7a59;border-color:#ff7a59">🏠 내 마을로</button></span>
+    <button class="pill" id="bHeart" hidden aria-label="하트">🤍 0</button>
+    <button class="pill" id="bOut" hidden style="background:#2f6fe0;border-color:#2f6fe0">🚪 마을로 나가기</button>
   </div>
   <div id="tr">
     <span class="pill" id="star" title="남은 달란트">★ 0</span>
@@ -119,15 +152,20 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
     <button class="round" id="bShop"><b>🛍️</b>상점</button>
     <button class="round" id="bCloset"><b>👕</b>옷장</button>
     <button class="round" id="bEdit"><b>🔨</b>꾸미기</button>
+    <button class="round" id="bSeason"><b>🌸</b>계절</button>
+    <button class="round" id="bDeco" hidden><b>🎨</b>방 꾸미기</button>
   </div>
   <div id="joy" aria-label="조이스틱"></div>
   <div id="joyHint">여기를<br>밀어서<br>걷기</div>
   <div id="emotes">
     <button id="eHappy" aria-label="웃기">😄</button>
-    <button id="eCry" aria-label="울기">😢</button>
+    <button id="eWave" aria-label="손 흔들기">👋</button>
     <button id="ePray" aria-label="기도하기">🙏</button>
+    <button id="eCry" aria-label="울기">😢</button>
   </div>
   <button id="prompt" hidden></button>
+  <div id="talk" hidden role="dialog" aria-live="polite"><div class="tname">양승일 전도사</div><p id="talkText"></p><span class="tnext">눌러서 계속 ▶</span></div>
+  <div id="fx" hidden><div class="stamp" id="fxStamp">출석</div><div class="fxt" id="fxText"></div></div>
   <div id="toast" style="opacity:0"></div>
   <div id="editBar" hidden>
     <div class="row">
@@ -139,6 +177,7 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
     <div class="strip" id="bagStrip"></div>
   </div>
 </div>
+<div id="fade"></div>
 <div id="sheetWrap" hidden>
   <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div id="sheetHead"><h2 id="sheetTitle"></h2><button id="sheetClose" aria-label="닫기">✕</button></div>

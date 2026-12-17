@@ -1,7 +1,7 @@
 // 양 캐릭터 (Three.js). 하얀 곱슬 양털 펠트 인형 느낌의 오리지널 캐릭터.
 // const sheep = createSheep(THREE, { gender: 'girl', look: { wool: 'wool_pink', hat: 'hat_crown' } });
 // scene.add(sheep.group); 매 프레임 sheep.update(dt, t, speed)
-// sheep.emote('happy' | 'cry' | 'pray'), sheep.setLook(gender, look), sheep.setName('이름')
+// sheep.emote('happy' | 'cry' | 'pray' | 'wave'), sheep.say('말풍선'), sheep.sit(true), sheep.setLook(gender, look), sheep.setName('이름')
 
 export const WOOL_COLORS = {
   '': '#f7f2e8', wool_pink: '#f7c6d4', wool_sky: '#bcd9f4', wool_mint: '#bfe8d3', wool_lemon: '#f6e7a1',
@@ -351,12 +351,12 @@ export function createSheep(THREE, opts = {}) {
     const moving = speed > 0.05;
     walkPhase += dt * (moving ? 9 + speed * 2 : 0);
     const sw = moving ? Math.sin(walkPhase) : 0;
-    legs[0].rotation.x = THREE.MathUtils.lerp(legs[0].rotation.x, sw * 0.7, 0.3);
-    legs[1].rotation.x = THREE.MathUtils.lerp(legs[1].rotation.x, -sw * 0.7, 0.3);
+    legs[0].rotation.x = THREE.MathUtils.lerp(legs[0].rotation.x, sitting ? -1.45 : sw * 0.7, 0.3);
+    legs[1].rotation.x = THREE.MathUtils.lerp(legs[1].rotation.x, sitting ? -1.45 : -sw * 0.7, 0.3);
     const bob = moving ? Math.abs(Math.sin(walkPhase)) * 0.06 : Math.sin(t * 2.2) * 0.008;
     let y = bob;
     if (hop > 0) { hop += dt; const k = hop / 0.45; y += k < 1 ? Math.sin(k * Math.PI) * 0.25 : 0; if (k >= 1) hop = emoteName === 'happy' && emoteT > 0.6 ? 0.0001 : 0; }
-    root.position.y = y;
+    root.position.y = y + (sitting ? -0.12 : 0);
     root.rotation.z = moving ? Math.sin(walkPhase) * 0.07 : 0;
     root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, moving ? 0.08 : 0, 0.2);
     torso.scale.y = 1 + (moving ? 0 : Math.sin(t * 2.2) * 0.012);
@@ -366,8 +366,9 @@ export function createSheep(THREE, opts = {}) {
     for (const a of arms) {
       const sx = a.userData.sx;
       const tx = praying ? -0.6 : (moving ? -sx * sw * 0.6 : 0);
-      const tz = praying ? -sx * 0.5 : sx * (0.35 + (emoteName === 'happy' ? 0.9 + Math.sin(t * 14) * 0.25 : 0));
-      a.rotation.x = THREE.MathUtils.lerp(a.rotation.x, tx, 0.18);
+      const waving = emoteName === 'wave' && sx === 1;
+      const tz = praying ? -sx * 0.5 : waving ? 2.55 + Math.sin(t * 11) * 0.38 : sx * (0.35 + (emoteName === 'happy' ? 0.9 + Math.sin(t * 14) * 0.25 : 0));
+      a.rotation.x = THREE.MathUtils.lerp(a.rotation.x, waving ? -0.25 : tx, 0.18);
       a.rotation.z = THREE.MathUtils.lerp(a.rotation.z, tz, 0.18);
     }
     head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, praying ? 0.28 : (emoteName === 'cry' ? 0.15 : 0), 0.1);
@@ -388,7 +389,7 @@ export function createSheep(THREE, opts = {}) {
             m.position.copy(facePoint(u, 0.62, 0.05)); m.scale.y = 1.4;
             head.add(m); fx.push({ m, v: new THREE.Vector3((u - 0.5) * 0.8, 0.3, 0.5), life: 0.8, parent: head });
           }
-        } else if (emoteName === 'pray' || emoteName === 'happy') {
+        } else if (emoteName === 'pray' || emoteName === 'happy' || emoteName === 'wave') {
           fxT = emoteName === 'pray' ? 0.22 : 0.15;
           const sp = new THREE.Sprite(sparkMat.clone());
           const a = Math.random() * 6.28;
@@ -412,7 +413,38 @@ export function createSheep(THREE, opts = {}) {
     }
   }
 
-  return { group, update, emote, setLook, setName, get look() { return lookNow; }, head, facePoint };
+  // 말풍선
+  let bubble = null, bubbleT = 0;
+  function say(text, secs = 3) {
+    if (bubble) { group.remove(bubble); bubble.material.map.dispose(); bubble.material.dispose(); bubble = null; }
+    if (!text) return;
+    const c = S.canvas(512, 160, (x, w, h) => {
+      x.font = '700 54px Jua, "Noto Sans KR", sans-serif';
+      const tw = Math.min(w - 16, x.measureText(text).width + 60);
+      x.fillStyle = '#ffffff'; x.strokeStyle = 'rgba(30,40,70,.25)'; x.lineWidth = 4;
+      x.beginPath(); x.roundRect((w - tw) / 2, 8, tw, 100, 40); x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(w / 2 - 18, 104); x.lineTo(w / 2, 140); x.lineTo(w / 2 + 18, 104); x.fill();
+      x.fillStyle = '#2a3350'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(text, w / 2, 60, w - 50);
+    });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, depthTest: false, transparent: true }));
+    bubble.scale.set(1.9, 0.6, 1); bubble.position.y = 2.2; bubble.renderOrder = 12;
+    group.add(bubble); bubbleT = secs;
+  }
+  let sitting = false;
+  function sit(on) { sitting = !!on; }
+  const baseUpdate = update;
+  function update2(dt, t, speed) {
+    baseUpdate(dt, t, speed);
+    if (bubble) {
+      bubbleT -= dt;
+      bubble.material.opacity = Math.min(1, bubbleT * 3);
+      if (bubbleT <= 0) say(null);
+    }
+  }
+
+  return { group, update: update2, emote, setLook, setName, say, sit, get sitting() { return sitting; }, get look() { return lookNow; }, head, facePoint };
 }
 
 function rounded(geo, r) {

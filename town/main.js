@@ -4,7 +4,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import nipplejs from 'nipplejs';
 import { createSheep, ACC_INFO, SLOT_NAMES, WOOL_COLORS, BAG_COLORS } from './sheep.js';
 import { makeProp, VILLAGE_ITEMS, ITEM } from './props.js';
-import { buildWorld, createSnow, bake, GRID, cellCenter, cellAt, BOUNDS, SPOTS } from './world.js';
+import { buildWorld, bake, GRID, cellCenter, cellAt, BOUNDS, SPOTS } from './world.js';
+import { buildChurchHall } from './church.js';
+import { buildHouse, COLORS, PATTERNS, FURNITURE, DEFAULT_HOUSE, patternCss } from './house.js';
+import { createPastor, freshGreeting, callName } from './pastor.js';
+import { SEASONS, PALETTE, SEASON_NAME, applySeasonVisibility, createFall } from './season.js';
+import { createPresence } from './presence.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -52,7 +57,8 @@ controls.minDistance = 3.5; controls.maxDistance = 22;
 controls.minPolarAngle = 0.35; controls.maxPolarAngle = 1.42;
 controls.rotateSpeed = 0.7;
 
-scene.add(new THREE.HemisphereLight('#7c93d6', '#1b2440', 1.0));
+const hemi = new THREE.HemisphereLight('#7c93d6', '#1b2440', 1.0);
+scene.add(hemi);
 const moon = new THREE.DirectionalLight('#a9c0ff', 1.35);
 moon.castShadow = true;
 moon.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
@@ -65,8 +71,35 @@ scene.add(fill, fill.target);
 
 const world = buildWorld(THREE, { low });
 scene.add(world.group);
-const snow = createSnow(THREE, low ? 900 : 1600);
-scene.add(snow.points);
+const fall = createFall(THREE, low ? 900 : 1600);
+scene.add(fall.points);
+
+// ───────── 교회 안 / 집 안 (화면이 바뀌는 방) ─────────
+function interiorScene(color, shadowSize) {
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color(color);
+  const h = new THREE.HemisphereLight('#fff6e8', '#6b5038', 1.5); sc.add(h);
+  const d = new THREE.DirectionalLight('#fff1dc', 1.6);
+  d.castShadow = true; d.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
+  Object.assign(d.shadow.camera, { left: -shadowSize, right: shadowSize, top: shadowSize, bottom: -shadowSize, near: 1, far: 60 });
+  d.shadow.bias = -0.0008; d.shadow.normalBias = 0.03;
+  sc.add(d, d.target);
+  const f = new THREE.DirectionalLight('#ffffff', 0.45); sc.add(f, f.target);
+  return { scene: sc, key: d, fill: f };
+}
+const hallR = interiorScene('#1d2540', 14);
+const hall = buildChurchHall(THREE);
+hallR.scene.add(hall.group);
+const pastor = createPastor(THREE);
+pastor.group.position.set(hall.spots.pastor[0], 0, hall.spots.pastor[1]);
+pastor.group.rotation.y = -0.35;
+hallR.scene.add(pastor.group);
+hall.colliders.circles.push({ x: hall.spots.pastor[0], z: hall.spots.pastor[1], r: 0.55 });
+const houseR = interiorScene('#1d2540', 9);
+const house = buildHouse(THREE);
+houseR.scene.add(house.group);
+let room = 'village';
+const curScene = () => room === 'church' ? hallR.scene : room === 'house' ? houseR.scene : scene;
 
 const itemsLayer = new THREE.Group(); scene.add(itemsLayer);
 let itemsBaked = null;
@@ -82,6 +115,7 @@ const S = {
   dir: null, prices: { village: {}, avatar: {} },
   view: null, viewItems: [], guestbook: [], viewAvatar: null,
   board: [], mode: 'walk', pick: null,
+  me: {}, season: 'winter', viewSeason: 'winter', viewHouse: {}, hearts: 0, hearted: new Set(), viewOwner: null,
 };
 const isTeacher = session.role === 'teacher';
 const isMine = () => S.view === S.info.id;
@@ -99,6 +133,7 @@ function drawStar() { $('star').textContent = S.balance == null ? '★ 무제한
 async function loadMe() {
   const r = await rpc('town_me', { p_token: T });
   S.info = r.owner; S.balance = r.balance; S.owned = new Set(r.owned || []); S.myItems = r.items || []; S.avatar = r.avatar;
+  S.me = r; S.hearted = new Set(r.hearted || []);
   drawStar();
 }
 async function loadPrices() {
@@ -109,7 +144,7 @@ async function loadPrices() {
 async function loadBoard() {
   const { data, error } = await sb.from('board_posts').select('id,author,title,body,created_at').order('created_at', { ascending: false }).limit(40);
   if (!error) S.board = data;
-  world.setBoardCount(S.board.length);
+  hall.setBoardCount(S.board.length);
 }
 async function loadDir() { S.dir = await rpc('town_directory', {}); }
 
@@ -148,12 +183,15 @@ async function enterVillage(ownerId) {
   S.view = ownerId; S.pick = null;
   const r = await rpc('town_village', { p_owner: ownerId });
   S.viewItems = r.items || []; S.guestbook = r.guestbook || []; S.viewAvatar = r.avatar;
+  S.viewSeason = r.season || 'winter'; S.viewHouse = r.house || {}; S.hearts = r.hearts || 0; S.viewOwner = r.owner;
   const o = r.owner;
   const label = ownerLabel(o) + (o.kind === 'teacher' ? '님의 마을' : '의 마을');
   world.setTitle(label);
   $('title').textContent = isMine() ? '🏠 ' + label : '👀 ' + label + ' 구경';
-  $('visitBar').hidden = isMine();
-  $('side').hidden = !isMine();
+  applySeason(S.viewSeason);
+  world.setBirthday(!!r.bday);
+  drawHeart();
+  updateHud();
   // 주인 양
   if (ownerSheep) { scene.remove(ownerSheep.group); ownerSheep = null; }
   if (!isMine()) {
@@ -165,8 +203,121 @@ async function enterVillage(ownerId) {
   rebuildItems();
   itemCol = itemColliders();
   // 입구에서 시작
+  room = 'village'; others.clear();
   placeAt(SPOTS.spawn[0], SPOTS.spawn[1], Math.PI);
+  if (r.bday) setTimeout(() => toast('🎂 오늘은 ' + ownerLabel(o) + '의 생일이에요! 방명록에 축하 한마디 남겨 주세요!', 5000), 600);
 }
+
+// ───────── 계절 ─────────
+function applySeason(season) {
+  const P = PALETTE[season] || PALETTE.winter;
+  S.season = season;
+  scene.background.set(P.sky); scene.fog.color.set(P.sky);
+  if (S.mode !== 'edit') { scene.fog.near = P.fog[0]; scene.fog.far = P.fog[1]; }
+  hemi.color.set(P.hemi[0]); hemi.groundColor.set(P.hemi[1]); hemi.intensity = P.hemi[2];
+  moon.color.set(P.key[0]); moon.intensity = P.key[1];
+  renderer.toneMappingExposure = P.exposure;
+  world.setSeason(season);
+  applySeasonVisibility(world.group, season);
+  applySeasonVisibility(hall.group, season);
+  fall.set(P.fall);
+}
+function openSeason() {
+  openSheet('계절 고르기', (body) => {
+    body.append(el('p', '', '내 마을의 계절을 골라요. 놀러 온 친구에게도 이 계절로 보여요.'));
+    const g = el('div', 'seasons');
+    const bg = { spring: '#ffe6ee', summer: '#dff3ff', autumn: '#ffefd9', winter: '#eef1ff' };
+    for (const [k, n, ic] of SEASONS) {
+      const b = el('button', S.season === k ? 'on' : ''); b.type = 'button'; b.style.background = bg[k];
+      b.append(el('b', '', ic), document.createTextNode(n));
+      b.addEventListener('click', async () => {
+        applySeason(k); S.viewSeason = k;
+        g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+        try { await rpc('town_set_season', { p_token: T, p_season: k }); toast(SEASON_NAME[k] + '이 되었어요! ' + ic); }
+        catch (e) { toast(e.message); }
+      });
+      g.append(b);
+    }
+    body.append(g);
+  }, null, true);
+}
+
+// ───────── 하트 ─────────
+function drawHeart() {
+  const b = $('bHeart');
+  const on = S.hearted.has(S.view);
+  b.textContent = (isMine() ? '❤️ ' : on ? '❤️ ' : '🤍 ') + S.hearts;
+  b.title = isMine() ? '친구들이 준 하트' : on ? '하트를 줬어요 (다시 누르면 취소)' : '이 마을에 하트 주기';
+}
+$('bHeart').addEventListener('click', async () => {
+  if (isMine()) { toast('친구들이 내 마을에 하트를 ' + S.hearts + '개 줬어요! ❤️'); return; }
+  const b = $('bHeart'); b.disabled = true;
+  try {
+    const r = await rpc('town_heart', { p_token: T, p_owner: S.view });
+    S.hearts = r.hearts; if (r.on) S.hearted.add(S.view); else S.hearted.delete(S.view);
+    drawHeart();
+    if (r.on) { me.emote('happy', 1.6); me.say('❤️'); toast('하트를 줬어요! ❤️'); }
+  } catch (e) { toast(e.message); }
+  b.disabled = false;
+});
+
+// ───────── 화면(HUD) 버튼 보이기 ─────────
+function updateHud() {
+  const v = room === 'village', mine = isMine();
+  $('bFriends').hidden = !v;
+  $('visitBar').hidden = !v || mine;
+  $('bHeart').hidden = !v;
+  $('bOut').hidden = v;
+  $('side').hidden = !(mine && (v || room === 'house'));
+  for (const id of ['bShop', 'bCloset', 'bEdit', 'bSeason']) $(id).hidden = !v;
+  $('bDeco').hidden = room !== 'house';
+  if (room === 'church') $('title').textContent = '⛪ 교회' + (others.size ? ' · 친구 ' + others.size + '명' : '');
+  else if (room === 'house') $('title').textContent = mine ? '🏠 우리 집' : '👀 ' + ownerLabel(S.viewOwner) + '의 집';
+  else { const label = ownerLabel(S.viewOwner) + (S.viewOwner.kind === 'teacher' ? '님의 마을' : '의 마을'); $('title').textContent = mine ? '🏠 ' + label : '👀 ' + label + ' 구경'; }
+}
+
+// ───────── 방 바꾸기 (화면 전환) ─────────
+let switching = false;
+async function goRoom(next) {
+  if (switching || S.mode !== 'walk') return;
+  switching = true;
+  closeTalk(); setPrompt(null); closeSheet(true);
+  $('fade').classList.add('on');
+  await new Promise((r) => setTimeout(r, 360));
+  const prev = room;
+  if (me.sitting) standUp(true);
+  curScene().remove(me.group);
+  room = next;
+  curScene().add(me.group);
+  if (next === 'church') {
+    applySeasonVisibility(hall.group, S.season);
+    controls.maxDistance = 16; controls.minDistance = 3;
+    placeAt(hall.spots.spawn[0], hall.spots.spawn[1], Math.PI);
+    loadBoard().catch(() => {});
+    presence.join('church');
+  } else if (next === 'house') {
+    house.setDeco(isMine() ? S.myHouse || S.viewHouse : S.viewHouse);
+    const k = Math.min(2, Math.max(1, 1.3 / camera.aspect));
+    controls.maxDistance = 10 * k; controls.minDistance = 2.5;
+    placeAt(house.spots.spawn[0], house.spots.spawn[1], Math.PI);
+    camera.position.set(0, 7 * k, house.spots.spawn[1] + 6.2 * k - 1.5);
+    controls.target.set(0, 1, house.spots.spawn[1] - 1.5);
+  } else {
+    controls.maxDistance = 22; controls.minDistance = 3.5;
+    presence.leave();
+    if (prev === 'church') { placeAt(SPOTS.churchDoor[0] - 1.2, SPOTS.churchDoor[1], -Math.PI / 2); camBehind(); }
+    else { placeAt(SPOTS.cabinDoor[0], SPOTS.cabinDoor[1] + 1.2, 0); camBehind(); }
+  }
+  if (prev === 'church' && next !== 'church') presence.leave();
+  updateHud();
+  controls.update();
+  frame();
+  $('fade').classList.remove('on');
+  switching = false;
+  if (next === 'church') toast('교회에 온 걸 환영해요! 앞쪽에 전도사님이 계셔요 😊', 3200);
+  if (next === 'house') toast(isMine() ? '우리 집이에요! 오른쪽 🎨 버튼으로 방을 꾸며요.' : ownerLabel(S.viewOwner) + '의 집 구경 중이에요.', 3200);
+}
+$('bOut').addEventListener('click', () => goRoom('village'));
 
 function placeAt(x, z, face) {
   me.group.position.set(x, 0, z); me.group.rotation.y = face;
@@ -191,7 +342,8 @@ addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 
 function collide(p, r) {
-  const sets = [world.colliders, itemCol];
+  const sets = room === 'church' ? [hall.colliders] : room === 'house' ? [house.colliders] : [world.colliders, itemCol];
+  const B = room === 'church' ? hall.bounds : room === 'house' ? house.bounds : BOUNDS;
   for (const set of sets) {
     for (const c of set.circles) {
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + r;
@@ -206,8 +358,8 @@ function collide(p, r) {
       }
     }
   }
-  p.x = Math.max(BOUNDS.minX, Math.min(BOUNDS.maxX, p.x));
-  p.z = Math.max(BOUNDS.minZ, Math.min(BOUNDS.maxZ, p.z));
+  p.x = Math.max(B.minX, Math.min(B.maxX, p.x));
+  p.z = Math.max(B.minZ, Math.min(B.maxZ, p.z));
 }
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3();
@@ -218,7 +370,8 @@ function moveSheep(dt) {
   if (keys.has('arrowleft') || keys.has('a')) ix -= 1;
   if (keys.has('arrowright') || keys.has('d')) ix += 1;
   const mag = Math.min(1, Math.hypot(ix, iy));
-  if (S.mode !== 'walk' || sheetOpen) { speedNow = 0; return; }
+  if (S.mode !== 'walk' || sheetOpen || switching) { speedNow = 0; return; }
+  if (me.sitting) { if (mag > 0.3) standUp(); else { speedNow = 0; return; } }
   fwd.subVectors(controls.target, camera.position).setY(0).normalize();
   right.crossVectors(fwd, THREE.Object3D.DEFAULT_UP).normalize();
   if (mag > 0.05) {
@@ -238,38 +391,290 @@ function moveSheep(dt) {
 // ───────── 가까이 가면 버튼 ─────────
 let promptKind = null;
 function checkPrompt() {
-  if (S.mode !== 'walk') { setPrompt(null); return; }
+  if (S.mode !== 'walk' || switching) { setPrompt(null); return; }
   const p = me.group.position;
   const near = (spot, d) => Math.hypot(p.x - spot[0], p.z - spot[1]) < d;
-  if (near(SPOTS.board, 2.9)) setPrompt('board');
-  else if (near(SPOTS.guestbook, 2.3)) setPrompt('guestbook');
-  else if (ownerSheep && near(SPOTS.owner, 2.2)) setPrompt('hello');
-  else setPrompt(null);
+  if (room === 'village') {
+    if (near(SPOTS.churchDoor, 2.4)) setPrompt('church');
+    else if (near(SPOTS.cabinDoor, 1.9)) setPrompt('house');
+    else if (near(SPOTS.guestbook, 2.3)) setPrompt('guestbook');
+    else if (ownerSheep && near(SPOTS.owner, 2.2)) setPrompt('hello');
+    else setPrompt(null);
+  } else if (room === 'church') {
+    const sp = hall.spots;
+    if (me.sitting) setPrompt('stand');
+    else if (near(sp.exit, 2.2)) setPrompt('exit');
+    else if (near(sp.pastor, 2.5)) setPrompt('pastor');
+    else if (near(sp.stamp, 1.9)) setPrompt('stamp');
+    else if (near(sp.scroll, 2.0)) setPrompt('quiz');
+    else if (near(sp.board, 2.8)) setPrompt('board');
+    else if (nearSeat(1.1)) setPrompt('sit');
+    else setPrompt(null);
+  } else {
+    if (near(house.spots.exit, 1.6)) setPrompt('exit');
+    else setPrompt(null);
+  }
 }
 function setPrompt(k) {
   if (k === promptKind) return;
   promptKind = k;
   const b = $('prompt');
   b.hidden = !k;
-  if (k === 'board') b.textContent = '📋 게시판 보기' + (S.board.length ? ' (' + S.board.length + ')' : '');
-  if (k === 'guestbook') b.textContent = '📖 방명록 ' + (S.guestbook.length ? '(' + S.guestbook.length + ')' : '쓰기');
-  if (k === 'hello') b.textContent = '👋 인사하기';
+  const T2 = {
+    board: '📋 선생님 게시판' + (S.board.length ? ' (' + S.board.length + ')' : ''),
+    guestbook: '📖 방명록 ' + (S.guestbook.length ? '(' + S.guestbook.length + ')' : '쓰기'),
+    hello: '👋 인사하기', church: '⛪ 교회 들어가기',
+    house: isMine() ? '🏠 우리 집 들어가기' : '🏠 ' + (S.viewOwner ? ownerLabel(S.viewOwner) : '') + '의 집 구경하기',
+    exit: '🚪 마을로 나가기', pastor: '👋 전도사님께 인사하기', stamp: '✅ 출석 도장 찍기', quiz: '📜 말씀 퀴즈',
+    sit: '🪑 의자에 앉기', stand: '🙋 일어나기',
+  };
+  if (k) b.textContent = T2[k];
 }
 $('prompt').addEventListener('click', () => {
-  if (promptKind === 'board') openBoard();
-  else if (promptKind === 'guestbook') openGuestbook();
-  else if (promptKind === 'hello' && ownerSheep) {
-    ownerSheep.emote('happy'); me.emote('happy');
+  const k = promptKind;
+  if (k === 'board') openBoard();
+  else if (k === 'guestbook') openGuestbook();
+  else if (k === 'church') goRoom('church');
+  else if (k === 'house') goRoom('house');
+  else if (k === 'exit') goRoom('village');
+  else if (k === 'pastor') greetPastor();
+  else if (k === 'stamp') attend();
+  else if (k === 'quiz') openQuiz();
+  else if (k === 'sit') sitDown();
+  else if (k === 'stand') standUp();
+  else if (k === 'hello' && ownerSheep) {
+    ownerSheep.emote('wave'); me.emote('wave');
+    ownerSheep.say('안녕! 놀러 와 줘서 고마워!');
     const o = ownerSheep.group.position, p = me.group.position;
     heading = Math.atan2(o.x - p.x, o.z - p.z); me.group.rotation.y = heading;
     ownerSheep.group.rotation.y = Math.atan2(p.x - o.x, p.z - o.z);
   }
 });
 
+// ───────── 교회: 의자에 앉기 ─────────
+function nearSeat(d) {
+  const p = me.group.position; let best = null, bd = d;
+  for (const s of hall.seats) { const k = Math.hypot(p.x - s[0], p.z - s[1] + 0.7); if (k < bd) { bd = k; best = s; } }
+  return best;
+}
+function sitDown() {
+  const s = nearSeat(1.3); if (!s) return;
+  me.group.position.set(s[0], 0.42, s[1]); heading = Math.PI; me.group.rotation.y = heading;
+  me.sit(true); setPrompt(null);
+}
+function standUp(silent) {
+  if (!me.sitting) return;
+  me.sit(false);
+  me.group.position.y = 0; me.group.position.z -= 0.85;
+  if (!silent) setPrompt(null);
+}
+
+// ───────── 교회: 전도사님 ─────────
+let talkLines = [], talkI = 0, talkTimer = 0;
+function greetPastor() {
+  const p = me.group.position, q = pastor.group.position;
+  pastor.group.rotation.y = Math.atan2(p.x - q.x, p.z - q.z);
+  heading = Math.atan2(q.x - p.x, q.z - p.z); me.group.rotation.y = heading;
+  const lines = freshGreeting({
+    name: S.info.name, kind: S.info.kind, title: S.info.title,
+    bday: isBirthday(S.me.birth, S.me.today), otherBdays: (S.me.bdays || []).map((b) => b.name),
+    isSunday: S.me.is_sunday, attended: S.me.attended_today, quiz: S.me.quiz, quizDone: S.me.quiz_done,
+    season: S.season, hour: new Date().getHours(),
+  });
+  pastor.wave(); pastor.talk(2.4);
+  pastor.say(S.info.kind === 'teacher' ? S.info.name + ' ' + (S.info.title || '선생님') + '님!' : callName(S.info.name) + '!');
+  me.emote('wave', 2);
+  talkLines = lines; talkI = 0; showTalk();
+}
+function showTalk() {
+  const box = $('talk'); box.hidden = false;
+  const text = talkLines[talkI] || ''; const t = $('talkText');
+  let n = 0; clearInterval(talkTimer);
+  t.textContent = '';
+  talkTimer = setInterval(() => { n += 1; t.textContent = text.slice(0, n); if (n >= text.length) clearInterval(talkTimer); }, 28);
+  pastor.talk(Math.min(3, text.length * 0.05));
+  box.querySelector('.tnext').textContent = talkI < talkLines.length - 1 ? '눌러서 계속 ▶' : '눌러서 닫기 ✕';
+}
+function closeTalk() { $('talk').hidden = true; clearInterval(talkTimer); }
+$('talk').addEventListener('click', () => {
+  const text = talkLines[talkI] || '';
+  if ($('talkText').textContent.length < text.length) { clearInterval(talkTimer); $('talkText').textContent = text; return; }
+  talkI += 1;
+  if (talkI >= talkLines.length) closeTalk(); else showTalk();
+});
+function isBirthday(birth, today) { return !!(birth && today && birth.slice(5) === String(today).slice(5)); }
+
+// ───────── 교회: 출석 도장 ─────────
+let fxTimer = 0;
+function showFx(stampText, text, ms = 2600) {
+  $('fxStamp').textContent = stampText; $('fxStamp').hidden = !stampText;
+  $('fxText').textContent = text; $('fxText').hidden = !text;
+  $('fx').hidden = true; void $('fx').offsetWidth; $('fx').hidden = false;
+  clearTimeout(fxTimer); fxTimer = setTimeout(() => ($('fx').hidden = true), ms);
+}
+let stampAnim = 0;
+async function attend() {
+  stampAnim = 1;
+  try {
+    const r = await rpc('town_attend', { p_token: T });
+    if (r.teacher) { showFx('출석', '선생님은 연습이에요 😊'); toast('아이들은 주일에 도장을 찍으면 달란트 ' + (S.me.attend_talent || 3) + '개를 받아요.', 4000); }
+    else if (r.not_sunday) { toast('출석 도장은 주일에만 찍을 수 있어요. 주일에 만나요! 😊', 3500); pastor.say('주일에 만나자!'); pastor.wave(); }
+    else if (r.already) toast('오늘은 벌써 출석 도장을 찍었어요! (지금까지 ' + r.count + '번) 👍', 3500);
+    else {
+      showFx('출석', '★ 달란트 +' + r.talent + '  ·  지금까지 ' + r.count + '번', 3200);
+      me.emote('happy'); me.say('출석했어요! ✓'); pastor.wave(); pastor.say(callName(S.info.name) + ', 잘했어!');
+      await loadMe();
+    }
+  } catch (e) { toast(e.message); }
+}
+
+// ───────── 교회: 말씀 퀴즈 ─────────
+const stripP = (w) => w.replace(/[.,!?;:"'“”‘’()「」『』·…]/g, '');
+function makeQuiz(verse) {
+  const words = verse.split(/\s+/).filter(Boolean);
+  const idx = words.map((w, i) => [stripP(w), i]).filter(([w]) => w.length >= 2).map(([, i]) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const picks = idx.slice(0, Math.min(3, idx.length)).sort((a, b) => a - b);
+  const pool = [...new Set(words.map(stripP).filter((w) => w.length >= 2))];
+  const extra = ['사랑', '하나님', '믿음', '기쁨', '평안', '은혜', '소망', '감사', '예수님', '말씀'];
+  return picks.map((i) => {
+    const ans = stripP(words[i]);
+    const opts = pool.filter((w) => w !== ans).sort(() => Math.random() - 0.5).slice(0, 3);
+    for (const e of extra) { if (opts.length >= 3) break; if (e !== ans && !opts.includes(e)) opts.push(e); }
+    return { i, ans, choices: [ans, ...opts].sort(() => Math.random() - 0.5) };
+  });
+}
+function verseEl(words, blankI, ref) {
+  const d = el('div', 'verse');
+  words.forEach((w, i) => {
+    if (i === blankI) { const core = stripP(w); const k = w.indexOf(core); if (k > 0) d.append(w.slice(0, k)); d.append(el('span', 'blank', core)); d.append(w.slice(k + core.length) + ' '); }
+    else d.append(w + ' ');
+  });
+  d.append(el('span', 'ref', ref));
+  return d;
+}
+function openQuiz() {
+  const q = S.me.quiz;
+  openSheet('말씀 퀴즈 📜', (body) => {
+    if (!q) {
+      body.append(el('p', 'empty', '아직 이번 주 말씀이 없어요. 선생님이 곧 올려 주실 거예요!'));
+      if (isTeacher) quizForm(body);
+      return;
+    }
+    const words = q.verse.split(/\s+/).filter(Boolean);
+    body.append(el('p', '', '이번 주 암송 말씀이에요. 소리 내어 읽어 보고, 퀴즈를 풀어요!'));
+    body.append(verseEl(words, -1, q.ref));
+    const go = el('button', 'btn gold', S.me.quiz_done ? '다시 풀어 보기 (달란트는 한 번만)' : '퀴즈 풀기 (맞히면 ★' + (S.me.quiz_talent || 2) + ')');
+    go.style.cssText = 'width:100%;min-height:54px;font-size:18px';
+    go.addEventListener('click', () => runQuiz(q, words, makeQuiz(q.verse), 0));
+    body.append(go);
+    if (isTeacher) quizForm(body);
+  });
+}
+function runQuiz(q, words, qs, n) {
+  if (n >= qs.length) { finishQuiz(q); return; }
+  const cur = qs[n];
+  openSheet('말씀 퀴즈 ' + (n + 1) + ' / ' + qs.length, (body) => {
+    body.append(el('p', '', '빈칸에 들어갈 낱말을 골라요!'));
+    body.append(verseEl(words, cur.i, q.ref));
+    const c = el('div', 'choices'), m = el('div', 'msg');
+    for (const ch of cur.choices) {
+      const b = el('button', '', ch); b.type = 'button';
+      b.addEventListener('click', () => {
+        if (ch === cur.ans) { b.classList.add('good'); me.emote('happy', 1); setTimeout(() => runQuiz(q, words, qs, n + 1), 550); }
+        else { b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); m.textContent = '아쉬워요! 다시 골라 봐요.'; }
+      });
+      c.append(b);
+    }
+    body.append(c, m);
+  });
+}
+async function finishQuiz(q) {
+  closeSheet();
+  try {
+    const r = await rpc('quiz_solve', { p_token: T, p_quiz: q.id });
+    if (r.already) showFx('', '다 맞혔어요! 참 잘했어요 📖', 2600);
+    else { showFx('정답', r.talent ? '★ 달란트 +' + r.talent : '다 맞혔어요! 📖', 3000); await loadMe(); }
+    me.emote('happy'); me.say('말씀 다 외웠어요!');
+  } catch (e) { toast(e.message); }
+}
+function quizForm(body) {
+  const f = el('div', 'form'); f.style.marginTop = '16px';
+  const ref = el('input'); ref.type = 'text'; ref.maxLength = 40; ref.placeholder = '장절 (예: 요한복음 3:16)';
+  const tx = el('textarea'); tx.rows = 3; tx.maxLength = 300; tx.placeholder = '말씀 (예: 하나님이 세상을 이처럼 사랑하사…)';
+  const b = el('button', 'btn main', '이번 주 말씀으로 올리기'), m = el('div', 'msg');
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await rpc('quiz_set', { p_token: T, p_ref: ref.value, p_verse: tx.value }); await loadMe(); toast('이번 주 말씀을 올렸어요!'); openQuiz(); }
+    catch (e) { m.textContent = e.message; b.disabled = false; }
+  });
+  f.append(el('b', '', '선생님: 이번 주 말씀 바꾸기'), ref, tx, b, m); body.append(f);
+}
+
+// ───────── 집 꾸미기 (무료) ─────────
+let decoTab = 'bed', decoTimer = 0;
+function openDeco(tab) {
+  if (tab) decoTab = tab;
+  const d = { ...DEFAULT_HOUSE, ...(S.myHouse || S.viewHouse || {}) };
+  openSheet('방 꾸미기 (무료)', (body) => {
+    body.append(tabsEl(FURNITURE, decoTab, (k) => { decoTab = k; openDeco(); }));
+    const cur = d[decoTab] || { c: 0, p: 0 };
+    body.append(el('b', '', '색깔'));
+    const sw = el('div', 'swatches');
+    COLORS.forEach(([n, hex], i) => { const b = el('button', cur.c === i ? 'on' : ''); b.type = 'button'; b.style.background = hex; b.setAttribute('aria-label', n); b.title = n; b.addEventListener('click', () => setDeco(decoTab, { c: i, p: cur.p })); sw.append(b); });
+    body.append(sw, el('b', '', '무늬'));
+    const pt = el('div', 'pats');
+    PATTERNS.forEach((n, i) => { const b = el('button', cur.p === i ? 'on' : ''); b.type = 'button'; const img = el('img'); img.alt = ''; img.src = patternCss(cur.c, i); b.append(img, document.createTextNode(n)); b.addEventListener('click', () => setDeco(decoTab, { c: cur.c, p: i })); pt.append(b); });
+    body.append(pt);
+  }, null, true);
+}
+function setDeco(k, v) {
+  S.myHouse = { ...DEFAULT_HOUSE, ...(S.myHouse || S.viewHouse || {}), [k]: v };
+  house.setDeco(S.myHouse);
+  me.emote('happy', 1);
+  clearTimeout(decoTimer);
+  decoTimer = setTimeout(() => rpc('town_house_save', { p_token: T, p_house: S.myHouse }).then(() => { S.viewHouse = S.myHouse; }).catch((e) => toast(e.message)), 500);
+  openDeco();
+}
+$('bDeco').addEventListener('click', () => openDeco());
+$('bSeason').addEventListener('click', openSeason);
+
+// ───────── 생일 입력 ─────────
+function openBirth(after) {
+  openSheet('생일을 알려 주세요 🎂', (body) => {
+    body.append(el('p', '', '생일이 되면 내 마을에 풍선과 케이크가 생기고, 전도사님이 축하해 줘요!'));
+    const inp = el('input'); inp.type = 'date'; inp.max = String(S.me.today || '').slice(0, 10); inp.min = '1930-01-01'; inp.setAttribute('aria-label', '생년월일');
+    if (S.me.birth) inp.value = S.me.birth;
+    const m = el('div', 'msg');
+    const row = el('div', 'big2');
+    const later = el('button', 'btn', '다음에 할게요'), ok = el('button', 'btn gold', '저장하기');
+    later.style.minHeight = ok.style.minHeight = '54px';
+    later.addEventListener('click', () => { try { localStorage.setItem('birth.skip', String(S.me.today)); } catch (e) {} closeSheet(); });
+    ok.addEventListener('click', async () => {
+      if (!inp.value) { m.textContent = '생년월일을 골라 주세요.'; return; }
+      ok.disabled = true;
+      try { await rpc('town_set_birth', { p_token: T, p_birth: inp.value }); await loadMe(); closeSheet(); toast('고마워요! 생일에 깜짝 선물이 있을 거예요 🎁'); }
+      catch (e) { m.textContent = e.message; ok.disabled = false; }
+    });
+    row.append(later, ok);
+    body.append(inp, row, m);
+  }, after);
+}
+
 // ───────── 표정 ─────────
-$('eHappy').addEventListener('click', () => me.emote('happy'));
-$('eCry').addEventListener('click', () => me.emote('cry'));
-$('ePray').addEventListener('click', () => { me.emote('pray', 4); toast('🙏 기도해요'); });
+const EMOTE_TEXT = {
+  happy: ['하하! 😄', '신난다!', '좋아요! 😆', '행복해요!'], wave: ['안녕! 👋', '반가워!', '하이~ 👋', '여기야!'],
+  pray: ['기도해요 🙏', '아멘 🙏', '감사합니다 🙏', '사랑해요 하나님'], cry: ['흑흑 😢', '슬퍼요…', '엉엉 😭'],
+};
+function doEmote(name) {
+  const list = EMOTE_TEXT[name], text = list[Math.floor(Math.random() * list.length)];
+  me.emote(name, name === 'pray' ? 4 : 3.2); me.say(text, 3);
+  if (room === 'church') presence.emote(name, text);
+}
+$('eHappy').addEventListener('click', () => doEmote('happy'));
+$('eWave').addEventListener('click', () => doEmote('wave'));
+$('ePray').addEventListener('click', () => doEmote('pray'));
+$('eCry').addEventListener('click', () => doEmote('cry'));
 
 // ───────── 시트(창) ─────────
 let sheetOpen = null, sheetOnClose = null, sheetLocked = false;
@@ -482,9 +887,24 @@ function openFriends() {
     const tabs = [];
     if (meCls != null) tabs.push(['mine', '우리 반']);
     tabs.push(['others', '다른 반'], ['teachers', '선생님']);
+    if (isTeacher) tabs.push(['hearts', '❤️ 하트 순위']);
     body.append(tabsEl(tabs, friendTab, (k) => { friendTab = k; openFriends(); }));
     const box = el('div', 'friends'); body.append(box);
     const go = (id) => { closeSheet(); travel(id); };
+    const bdayIds = new Set((S.me.bdays || []).map((b) => b.id));
+    if (friendTab === 'hearts') {
+      box.append(el('p', 'empty', '불러오는 중…'));
+      rpc('town_heart_top', { p_token: T }).then((list) => {
+        box.textContent = '';
+        if (!list.length) { box.append(el('p', 'empty', '아직 하트를 받은 마을이 없어요.')); return; }
+        list.forEach((h, i) => {
+          const b = el('button', ''); b.type = 'button';
+          b.append(el('span', 'dot', i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1)), document.createTextNode(ownerLabel(h.owner) + (h.owner.cls ? ' · ' + h.owner.cls : '')), el('small', '', '❤️ ' + h.n));
+          b.addEventListener('click', () => go(h.id)); box.append(b);
+        });
+      }).catch((e) => { box.textContent = ''; box.append(el('p', 'empty', e.message)); });
+      return;
+    }
     if (!isMine()) { const b = el('button', ''); b.append(el('span', 'dot', '🏠'), document.createTextNode('내 마을로 돌아가기')); b.addEventListener('click', () => go(S.info.id)); box.append(b); }
     const st = (S.dir && S.dir.students || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     let list = [];
@@ -498,7 +918,7 @@ function openFriends() {
     } else list = (S.dir && S.dir.teachers || []).filter((t) => t.id !== S.info.id).map((t) => [t.id, t.name + ' ' + (t.title || '선생님'), '']);
     function addF(id, name, sub) {
       const b = el('button', ''); b.type = 'button';
-      b.append(el('span', 'dot', '🐑'), document.createTextNode(name));
+      b.append(el('span', 'dot', bdayIds.has(id) ? '🎂' : '🐑'), document.createTextNode(name + (bdayIds.has(id) ? ' (오늘 생일!)' : '')));
       if (id === S.view) b.append(el('small', '', '지금 여기'));
       b.addEventListener('click', () => go(id));
       box.append(b);
@@ -509,7 +929,10 @@ function openFriends() {
 }
 async function travel(id) {
   $('load').hidden = false; $('loadTxt').textContent = '놀러 가는 중…'; $('loadBtn').hidden = true;
-  try { if (id === S.info.id) await loadMe(); await enterVillage(id); }
+  try {
+    if (room !== 'village') { curScene().remove(me.group); scene.add(me.group); presence.leave(); room = 'village'; controls.maxDistance = 22; controls.minDistance = 3.5; }
+    if (id === S.info.id) await loadMe(); await enterVillage(id);
+  }
   catch (e) { toast(e.message); }
   $('load').hidden = true;
 }
@@ -517,7 +940,7 @@ async function travel(id) {
 // ───────── 게시판 ─────────
 async function openBoard() {
   await loadBoard();
-  openSheet('마을 게시판', (body) => {
+  openSheet('선생님 게시판', (body) => {
     if (isTeacher) {
       const f = el('div', 'form');
       const ti = el('input'); ti.type = 'text'; ti.maxLength = 40; ti.placeholder = '제목 (예: 성탄 발표회 연습)';
@@ -598,13 +1021,15 @@ function startEdit(pick) {
   gridLines.visible = true; $('editBar').hidden = false;
   for (const id of ['side', 'emotes', 'joy', 'joyHint', 'tl']) $(id).hidden = true;
   editCam = true; controls.maxDistance = 80; scene.fog.near = 60; scene.fog.far = 150;
+  $('bHeart').hidden = true;
   drawEdit();
 }
 function endEdit() {
-  S.mode = 'walk'; S.pick = null; editCam = false; controls.maxDistance = 22; scene.fog.near = 26; scene.fog.far = 75;
+  S.mode = 'walk'; S.pick = null; editCam = false; controls.maxDistance = 22;
+  { const P = PALETTE[S.season] || PALETTE.winter; scene.fog.near = P.fog[0]; scene.fog.far = P.fog[1]; }
   gridLines.visible = false; $('editBar').hidden = true; selMesh.visible = false;
-  for (const id of ['side', 'emotes', 'joy', 'tl']) $(id).hidden = false;
-  if (!isMine()) $('side').hidden = true;
+  for (const id of ['emotes', 'joy', 'tl']) $(id).hidden = false;
+  updateHud();
   camBehind();
 }
 function camBehind() {
@@ -670,9 +1095,17 @@ renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clien
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!down) return;
   const d = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null;
-  if (d > 10 || dt > 600 || S.mode !== 'edit') return;
+  if (d > 10 || dt > 600) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+  if (room === 'church' && S.mode === 'walk' && !sheetOpen) {
+    if (ray.intersectObject(pastor.group, true).length) {
+      const p = me.group.position, q = pastor.group.position;
+      if (Math.hypot(p.x - q.x, p.z - q.z) < 7) greetPastor(); else { pastor.wave(); pastor.say('이리 와~ 👋'); toast('전도사님 가까이 가서 눌러 보세요!'); }
+    }
+    return;
+  }
+  if (S.mode !== 'edit') return;
   if (!ray.ray.intersectPlane(plane, hit)) return;
   const c = cellAt(hit.x, hit.z);
   if (!c) { toast('내 땅(말뚝 안쪽)에만 놓을 수 있어요.'); return; }
@@ -727,9 +1160,11 @@ let editCamT = 0;
 // 그림자는 양을 따라가요
 function updateShadow() {
   const p = S.mode === 'edit' ? controls.target : me.group.position;
-  moon.position.set(p.x - 9, 16, p.z + 6);
-  moon.target.position.set(p.x, 0, p.z);
-  fill.position.copy(camera.position); fill.target.position.copy(controls.target);
+  const R = room === 'church' ? hallR : room === 'house' ? houseR : null;
+  const key = R ? R.key : moon, fl = R ? R.fill : fill;
+  key.position.set(p.x - 6, R ? 14 : 16, p.z + 5);
+  key.target.position.set(p.x, 0, p.z);
+  fl.position.copy(camera.position); fl.target.position.copy(controls.target);
 }
 
 addEventListener('resize', () => {
@@ -745,20 +1180,67 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.getElapsed();
   moveSheep(dt);
   me.update(dt, t, speedNow);
-  if (ownerSheep) ownerSheep.update(dt, t, 0);
-  world.update(t);
-  for (const it of liveItems) it.userData.update(t);
-  snow.update(dt, t, me.group.position.x, me.group.position.z);
+  if (room === 'village') {
+    if (ownerSheep) ownerSheep.update(dt, t, 0);
+    world.update(t);
+    for (const it of liveItems) it.userData.update(t);
+    fall.update(dt, t, me.group.position.x, me.group.position.z);
+  } else if (room === 'church') {
+    hall.update(t, camera); pastor.update(dt, t);
+    updateOthers(dt, t);
+    const p = me.group.position;
+    presence.send(performance.now(), p.x, p.z, heading, speedNow > 0.05, me.sitting);
+    if (stampAnim > 0) { stampAnim = Math.max(0, stampAnim - dt * 2.2); const st = hall.group.userData.stamp || null; if (st) st.position.y = 0.97 + Math.sin(stampAnim * Math.PI) * 0.35; }
+  }
   updateCamera(dt);
   controls.update();
+  if (room === 'church') hall.updateWalls(camera); else if (room === 'house') house.updateWalls(camera);
   updateShadow();
   if ((promptTick += dt) > 0.15) { promptTick = 0; checkPrompt(); }
   selMesh.material.opacity = 0.6 + Math.sin(t * 6) * 0.3;
-  renderer.render(scene, camera);
+  renderer.render(curScene(), camera);
 }
 
 // 테스트용 (화면 확인)
-window.__town = { S, me, camera, controls, frame, scene, renderer, openShop, openCloset, openFriends, openBoard, openGuestbook, startEdit, endEdit, enterVillage, placeAt };
+window.__town = { S, me, camera, controls, frame, scene, renderer, openShop, openCloset, openFriends, openBoard, openGuestbook, startEdit, endEdit, enterVillage, placeAt, goRoom, applySeason, greetPastor, openQuiz, openDeco, openSeason, openBirth, attend, get others() { return others; }, get room() { return room; }, pastor, hall, house, world, heading: () => heading, sitDown };
+
+// ───────── 교회에서 함께 (실시간) ─────────
+const others = new Map();
+const presence = createPresence(sb, {
+  get id() { return S.info ? S.info.id : 'x'; },
+  info: () => ({ name: S.info.kind === 'teacher' ? S.info.name + ' ' + (S.info.title || '선생님') : S.info.name, gender: S.avatar && S.avatar.gender, look: (S.avatar && S.avatar.look) || {} }),
+}, {
+  onJoin(id, meta) {
+    let o = others.get(id);
+    if (!o) {
+      if (others.size >= 40) return;
+      const sh = createSheep(THREE, { gender: meta.gender, look: meta.look || {}, name: meta.name });
+      sh.group.position.set(hall.spots.spawn[0] + (Math.random() - 0.5) * 3, 0, hall.spots.spawn[1] - 1);
+      sh.group.rotation.y = Math.PI;
+      hallR.scene.add(sh.group);
+      o = { sh, tx: sh.group.position.x, tz: sh.group.position.z, th: Math.PI, m: 0, s: 0 };
+      others.set(id, o);
+      if (room === 'church') { updateHud(); toast('👋 ' + meta.name + ' 친구가 교회에 왔어요!', 2200); }
+    }
+  },
+  onLeave(_, keep) {
+    for (const [id, o] of others) if (!keep.has(id)) { hallR.scene.remove(o.sh.group); others.delete(id); }
+    if (room === 'church') updateHud();
+  },
+  onMove(m) { const o = others.get(m.id); if (!o) return; o.tx = m.x; o.tz = m.z; o.th = m.h; o.m = m.m; o.s = m.s; },
+  onEmote(m) { const o = others.get(m.id); if (!o) return; o.sh.emote(m.e); if (m.t) o.sh.say(String(m.t).slice(0, 20)); },
+});
+function updateOthers(dt, t) {
+  for (const o of others.values()) {
+    const g = o.sh.group, k = Math.min(1, dt * 8);
+    const dx = o.tx - g.position.x, dz = o.tz - g.position.z, dist = Math.hypot(dx, dz);
+    if (dist > 6) { g.position.x = o.tx; g.position.z = o.tz; } else { g.position.x += dx * k; g.position.z += dz * k; }
+    g.position.y = o.s ? 0.42 : 0;
+    let dh = o.th - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); g.rotation.y += dh * k;
+    o.sh.sit(!!o.s);
+    o.sh.update(dt, t, o.m || dist > 0.05 ? 3 : 0);
+  }
+}
 
 // ───────── 시작 ─────────
 (async () => {
@@ -777,6 +1259,9 @@ window.__town = { S, me, camera, controls, frame, scene, renderer, openShop, ope
   if (coarse) $('joyHint').hidden = false; else $('joyHint').textContent = '방향키나 WASD로 걷기';
   if (!new URLSearchParams(location.search).has('still')) renderer.setAnimationLoop(frame);
   else frame();
-  if (!S.avatar || !S.avatar.gender) openCreate();
-  else toast((S.info.kind === 'teacher' ? '선생님, ' : '') + '우리 마을에 온 걸 환영해요!');
+  const needBirth = () => { let skip = null; try { skip = localStorage.getItem('birth.skip'); } catch (e) {} return S.info.kind === 'student' && !S.me.birth && skip !== String(S.me.today); };
+  if (!S.avatar || !S.avatar.gender) { openCreate(); if (needBirth()) sheetOnClose = ((f) => () => { if (f) f(); setTimeout(() => openBirth(), 300); })(sheetOnClose); }
+  else if (needBirth()) openBirth();
+  else toast((S.info.kind === 'teacher' ? '선생님, ' : '') + '우리 마을에 온 걸 환영해요! ⛪ 오른쪽 길로 가면 교회예요.', 4000);
+  if (isBirthday(S.me.birth, S.me.today)) setTimeout(() => { showFx('', '🎂 생일 축하해요, ' + S.info.name + '!', 3500); me.emote('happy'); }, 800);
 })();

@@ -142,6 +142,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
             <input id="spw" type="password" maxlength="30" placeholder="4자 이상" autocomplete="off">
             <div id="spw2Box" hidden><label for="spw2">한 번 더</label><input id="spw2" type="password" maxlength="30" placeholder="같은 비밀번호" autocomplete="off"></div>
             <div id="newNameBox" hidden><label for="nName">내 이름</label><input id="nName" maxlength="20" placeholder="예: 김은혜"></div>
+            <div id="birthBox" hidden><label for="sBirth">생년월일</label><input id="sBirth" type="date" min="1930-01-01"><div class="hint">생일에 마을에서 깜짝 축하를 받아요!</div></div>
             <button class="go st" id="spwGo" type="button">들어가기</button>
             <button class="link" id="pwBack" type="button">← 다른 이름 고르기</button>
           </div>
@@ -178,7 +179,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
     <div class="top"><span class="who" id="tWho"></span><button class="out" data-out>로그아웃</button></div>
     <div class="welcome"><span class="badge">선생님</span><h2 id="tHello"></h2></div>
     <div class="menu">
-      <div class="tile"><div><i style="background:#e3edff">✓</i><h3>출석 체크</h3></div><span>다음 단계에서 만들어요</span></div>
+      <a class="tile" href="#attCard"><div><i style="background:#e3edff">✓</i><h3>출석 현황</h3></div><span>교회 출석 도장 기록</span></a>
       <a class="tile" href="#talent" data-jump="talent"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>반별로 달란트 주기</span></a>
       <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>다음 단계에서 만들어요</span></div>
       <a class="tile" href="#roster" id="rosterTile"><div><i style="background:#dff5e3">♪</i><h3>전체 명단</h3></div><span>명단, 새친구, 비밀번호 관리</span></a>
@@ -202,9 +203,24 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       <h4 style="margin:22px 0 0;font-size:15px;color:#2563c9">최근 기록</h4>
       <ul class="list" id="talLog"></ul>
     </div>
+    <div class="card" id="attCard">
+      <h3 style="font-size:24px">출석 현황</h3>
+      <p class="hint" style="font-size:14px;margin-top:6px">학생이 주일에 마을 교회 강대상 앞에서 출석 도장을 찍으면 여기에 보여요. (도장 한 번에 달란트 자동 지급)</p>
+      <div class="chips" id="attDays"></div>
+      <div id="attBody"></div>
+    </div>
+    <div class="card" id="quizCard">
+      <h3 style="font-size:24px">이번 주 암송 말씀</h3>
+      <p class="hint" style="font-size:14px;margin-top:6px">여기 올린 말씀이 마을 교회의 "말씀 퀴즈"로 나와요. 학생이 빈칸 퀴즈를 다 맞히면 달란트를 받아요(말씀마다 한 번).</p>
+      <div id="quizNow" class="hint" style="font-size:15px;margin-top:8px"></div>
+      <input id="qRef" maxlength="40" placeholder="장절 (예: 요한복음 3:16)" aria-label="말씀 장절" style="margin-top:10px">
+      <textarea id="qVerse" maxlength="300" rows="3" placeholder="말씀 (예: 하나님이 세상을 이처럼 사랑하사…)" aria-label="말씀" style="margin-top:8px"></textarea>
+      <button class="go small" type="button" id="qPost" style="margin-top:8px;width:100%">이번 주 말씀으로 올리기</button>
+      <div class="msg" id="qMsg" role="status"></div>
+    </div>
     <div class="card" id="boardCard">
-      <h3 style="font-size:24px">마을 게시판</h3>
-      <p class="hint" style="font-size:14px;margin-top:6px">여기 쓴 글은 모든 마을의 게시판에 보여요. 학생은 마을에서 게시판 앞에 가면 읽을 수 있어요.</p>
+      <h3 style="font-size:24px">선생님 게시판</h3>
+      <p class="hint" style="font-size:14px;margin-top:6px">여기 쓴 글은 마을 교회 안 게시판에 보여요. 학생은 교회 왼쪽 벽 게시판 앞에 가면 읽을 수 있어요.</p>
       <input id="bTitle" maxlength="40" placeholder="제목 (예: 성탄 발표회 연습)" aria-label="게시판 제목" style="margin-top:10px">
       <textarea id="bBody" maxlength="1000" rows="3" placeholder="내용" aria-label="게시판 내용" style="margin-top:8px"></textarea>
       <button class="go small" type="button" id="bPost" style="margin-top:8px;width:100%">게시판에 올리기</button>
@@ -256,14 +272,14 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
     <div class="welcome"><span class="badge st">학생</span><h2 id="sHello"></h2></div>
     <a class="townCard" href="town.html" id="sTown">
       <span class="tsheep" aria-hidden="true">🐑</span>
-      <span><b>우리 양 마을 가기</b><small>눈 내린 밤 3D 마을에서 내 양을 꾸미고, 친구 마을에 놀러 가요</small></span>
+      <span><b>우리 양 마을 가기</b><small>3D 마을에서 교회에 가고, 우리 집을 꾸미고, 친구 마을에 놀러 가요</small></span>
       <span class="tgo">입장 ›</span>
     </a>
     <div class="menu">
-      <div class="tile"><div><i style="background:#e3edff">✓</i><h3>내 출석</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#e3edff">✓</i><h3>내 출석</h3></div><span class="big" id="myAtt">0번</span></div>
       <div class="tile"><div><i style="background:#fff3cc">★</i><h3>받은 달란트</h3></div><span class="big" id="myTal">0개</span></div>
       <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 보기</h3></div><span>다음 단계에서 만들어요</span></div>
-      <div class="tile"><div><i style="background:#dff5e3">✝</i><h3>오늘의 말씀</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#dff5e3">✝</i><h3>이번 주 말씀</h3></div><span id="myVerse">교회 두루마리에서 퀴즈!</span></div>
     </div>
     <div class="card">
       <h3 style="font-size:22px">달란트 기록</h3>
@@ -341,9 +357,47 @@ function enterTeacher(token, name, isAdmin, title) {
   $('tWho').textContent = name + ' ' + me.title + (me.isAdmin ? ' · 관리자' : '');
   document.querySelector('#teacher .badge').textContent = me.title;
   if (me.isAdmin) loadAdmin();
-  loadStudents().then(loadTalents);
+  loadStudents().then(loadTalents).then(() => loadAtt());
   loadBoard();
+  loadQuiz();
 }
+// 출석 현황
+let attDay = null;
+async function loadAtt() {
+  try {
+    const r = await rpc('teacher_attendance', { p_token: me.token, p_day: attDay });
+    attDay = r.day;
+    const days = (r.days || []).map(d => d.day);
+    if (!days.includes(r.day)) days.unshift(r.day);
+    const box = $('attDays'); box.textContent = '';
+    for (const d of days.slice(0, 8)) {
+      const n = ((r.days || []).find(x => x.day === d) || { n: 0 }).n;
+      const b = el('button', 'chip', fmtDate(d) + ' (' + n + '명)'); b.type = 'button'; b.setAttribute('aria-pressed', d === r.day);
+      b.addEventListener('click', () => { attDay = d; loadAtt(); }); box.append(b);
+    }
+    const ids = new Set(r.ids || []), body = $('attBody'); body.textContent = '';
+    for (const c of classes()) {
+      const list = students.filter(s => clsOf(s) === c);
+      const came = list.filter(s => ids.has(s.id));
+      const h = el('h4', '', c + ' · ' + came.length + ' / ' + list.length + '명'); h.style.cssText = 'margin:14px 0 4px;font-size:15px;color:#2563c9'; body.append(h);
+      body.append(el('p', '', came.length ? came.map(s => s.name).join(', ') : '아직 아무도 없어요'));
+      body.lastChild.style.cssText = 'margin:0;font-size:15px';
+    }
+  } catch (e) { $('attBody').textContent = e.message; }
+}
+async function loadQuiz() {
+  const { data } = await sb.from('verse_quiz').select('ref,verse,teacher_name,created_at').order('created_at', { ascending: false }).limit(1);
+  const q = data && data[0];
+  $('quizNow').textContent = q ? '지금 말씀: ' + q.ref + ' — ' + q.verse + ' (' + fmtDate(q.created_at) + ' · ' + q.teacher_name + ')' : '아직 올린 말씀이 없어요.';
+}
+$('qPost').addEventListener('click', async () => {
+  const b = $('qPost'); b.disabled = true;
+  try {
+    await rpc('quiz_set', { p_token: me.token, p_ref: $('qRef').value, p_verse: $('qVerse').value });
+    $('qRef').value = $('qVerse').value = ''; $('qMsg').textContent = '이번 주 말씀을 올렸어요!'; $('qMsg').className = 'msg ok'; loadQuiz();
+  } catch (e) { $('qMsg').textContent = e.message; $('qMsg').className = 'msg'; if (/다시 로그인/.test(e.message)) logout(); }
+  finally { b.disabled = false; }
+});
 function enterStudent(s, token) {
   me = { role: 'student', id: s.id, token, name: s.name, cls: s.cls };
   saveSession(me);
@@ -352,6 +406,10 @@ function enterStudent(s, token) {
   $('sHello').textContent = s.name + ', 반가워요!';
   show('student');
   loadTalents();
+  rpc('town_me', { p_token: token }).then(r => {
+    $('myAtt').textContent = (r.attend_count || 0) + '번';
+    $('myVerse').textContent = r.quiz ? r.quiz.ref + (r.quiz_done ? ' ✓' : '') : '아직 없어요';
+  }).catch(() => {});
 }
 
 // 학생 로그인: 반 → 이름 → 비밀번호 (처음이면 비밀번호 만들기 / 명단에 없으면 새 친구 가입)
@@ -363,6 +421,8 @@ function pwShow(mode, st) {
   if (!mode) return;
   $('spw2Box').hidden = mode === 'login';
   $('newNameBox').hidden = mode !== 'join';
+  $('birthBox').hidden = mode === 'login';
+  $('sBirth').max = new Date().toISOString().slice(0, 10);
   $('pwWho').textContent = mode === 'join' ? pickCls + ' 새 친구 가입' : st.name + (mode === 'create' ? ', 처음 왔네요!' : '');
   $('pwHint').textContent = mode === 'login' ? '내 비밀번호를 넣어 주세요.' : mode === 'create' ? '앞으로 쓸 내 비밀번호를 만들어 주세요. (4자 이상, 잊지 않게!)' : '내 이름과 앞으로 쓸 비밀번호를 적어 주세요.';
   $('spwGo').textContent = mode === 'login' ? '들어가기' : mode === 'create' ? '비밀번호 만들고 들어가기' : '가입하고 들어가기';
@@ -373,6 +433,7 @@ async function studentGo() {
   const pw = $('spw').value;
   if (pwMode !== 'login' && pw.length < 4) return say('비밀번호는 4자 이상이에요.');
   if (pwMode !== 'login' && pw !== $('spw2').value) return say('두 비밀번호가 달라요. 다시 적어 주세요.');
+  if (pwMode !== 'login' && !$('sBirth').value) return say('생년월일을 골라 주세요.');
   if (!sb) return say('아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요.');
   const btn = $('spwGo'); btn.disabled = true;
   try {
@@ -388,6 +449,8 @@ async function studentGo() {
       r = await rpc('student_join', { p_cls: pickCls, p_name: name, p_pw: pw });
       await loadStudents();
     }
+    if (pwMode !== 'login' && $('sBirth').value) { try { await rpc('town_set_birth', { p_token: r.token, p_birth: $('sBirth').value }); } catch (e) {} }
+    $('sBirth').value = '';
     pwShow(null);
     enterStudent({ id: r.id, name: r.name, cls: r.cls }, r.token);
   } catch (err) { say(err.message); }

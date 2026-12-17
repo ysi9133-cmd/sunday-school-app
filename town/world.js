@@ -1,6 +1,8 @@
 // 눈 내린 밤 마을 배경: 땅, 숲, 통나무집, 입구 아치, 게시판, 방명록, 별, 눈
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createSnowyCabin, createSnowyPine } from './cabin3d.js';
+import { createChurch } from './church.js';
+import { PALETTE } from './season.js';
 
 // 마을 땅: 10 x 10 칸, 한 칸 2
 export const GRID = { cols: 10, rows: 10, cell: 2, x0: -10, z0: -6 };
@@ -9,9 +11,10 @@ export const cellAt = (x, z) => {
   const gx = Math.floor((x - GRID.x0) / GRID.cell), gy = Math.floor((z - GRID.z0) / GRID.cell);
   return gx >= 0 && gy >= 0 && gx < GRID.cols && gy < GRID.rows ? [gx, gy] : null;
 };
-export const BOUNDS = { minX: -16, maxX: 16, minZ: -16, maxZ: 21.5 };
+export const BOUNDS = { minX: -16, maxX: 34, minZ: -16, maxZ: 21.5 };
 export const SPOTS = {
-  spawn: [0, 12.6], board: [-5.2, 16.2], guestbook: [3.6, -7.3], owner: [-2.2, -7.4], cabin: [0, -11.6],
+  spawn: [0, 12.6], guestbook: [3.6, -7.3], owner: [-2.2, -7.4], cabin: [0, -11.6], cabinDoor: [0, -8.1],
+  church: [25, 4], churchDoor: [17.6, 4], cake: [-4.8, -7.6],
 };
 
 // 같은 재질끼리 하나로 합쳐 그리기 횟수를 줄여요 (휴대폰에서 빠르게)
@@ -90,6 +93,7 @@ export function buildWorld(THREE, { low = false } = {}) {
   let seed = 42;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const SNOW = new THREE.MeshStandardMaterial({ color: '#f3f7ff', roughness: 0.8, emissive: '#2b3a5c', emissiveIntensity: 0.25 });
+  SNOW.userData.snow = true;
   const WOOD = new THREE.MeshStandardMaterial({ color: '#7a4a2a', roughness: 0.85 });
   const DARK = new THREE.MeshStandardMaterial({ color: '#4a2d1a', roughness: 0.85 });
 
@@ -98,20 +102,22 @@ export function buildWorld(THREE, { low = false } = {}) {
   const pos = gg.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    const dx = Math.max(0, Math.abs(x) - 18), dz = Math.max(0, z > 2 ? z - 24 : -z - 18);
+    const dx = Math.max(0, x > 0 && z > -16 && z < 20 ? x - 37 : Math.abs(x) - 18), dz = Math.max(0, z > 2 ? z - 24 : -z - 18);
     const k = Math.min(1, Math.hypot(dx, dz) / 10);
     pos.setY(i, k * (Math.sin(x * 0.21) * Math.cos(z * 0.17) * 1.4 + Math.sin(x * 0.07 + z * 0.11) * 2.2 + 1.2));
   }
   gg.computeVertexNormals();
-  const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: '#e9f0fb', roughness: 0.9, emissive: '#22335a', emissiveIntensity: 0.3 }));
+  const groundMat = new THREE.MeshStandardMaterial({ color: '#e9f0fb', roughness: 0.9, emissive: '#22335a', emissiveIntensity: 0.3 });
+  const ground = new THREE.Mesh(gg, groundMat);
   ground.receiveShadow = true; ground.name = 'ground';
   group.add(ground);
 
   // 내 땅 표시: 은은한 눈길 테두리 + 낮은 나무 말뚝
   const statics = new THREE.Group();
+  const plotMat = new THREE.MeshStandardMaterial({ color: '#f7faff', roughness: 0.95, emissive: '#3a4a70', emissiveIntensity: 0.2 });
   {
     const W = GRID.cols * GRID.cell, D = GRID.rows * GRID.cell, cx = GRID.x0 + W / 2, cz = GRID.z0 + D / 2;
-    const plot = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.6, D + 0.6), new THREE.MeshStandardMaterial({ color: '#f7faff', roughness: 0.95, emissive: '#3a4a70', emissiveIntensity: 0.2 }));
+    const plot = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.6, D + 0.6), plotMat);
     plot.rotation.x = -Math.PI / 2; plot.position.set(cx, 0.01, cz); plot.receiveShadow = true;
     group.add(plot);
     const post = new THREE.CylinderGeometry(0.08, 0.1, 0.55, 6);
@@ -121,6 +127,7 @@ export function buildWorld(THREE, { low = false } = {}) {
       for (let i = 0; i <= n; i++) {
         const x = x1 + (x2 - x1) * (i / n), z = z1 + (z2 - z1) * (i / n);
         if (Math.abs(x) < 2.2 && (z > GRID.z0 + D - 0.5 || z < GRID.z0 + 0.5)) continue; // 앞뒤 입구
+        if (x > GRID.x0 + W && Math.abs(z - SPOTS.churchDoor[1]) < 1.8) continue; // 교회 가는 길
         const p = new THREE.Mesh(post, WOOD); p.position.set(x, 0.27, z); p.castShadow = true; statics.add(p);
         const c = new THREE.Mesh(cap, SNOW); c.position.set(x, 0.55, z); c.scale.y = 0.6; statics.add(c);
       }
@@ -144,18 +151,18 @@ export function buildWorld(THREE, { low = false } = {}) {
     const t = createSnowyPine(THREE, { height: h, decorated, seed: Math.round(Math.abs(x * 31 + z * 17)) + 3 });
     t.position.set(x, 0, z); t.rotation.y = rnd() * 6;
     if (decorated) { group.add(t); deco.push(t); } else pines.add(t);
-    if (Math.abs(x) < 20 && z > -20 && z < 25) colliders.circles.push({ x, z, r: 0.25 + h * 0.12 });
+    if (x > -20 && x < 38 && z > -20 && z < 25) colliders.circles.push({ x, z, r: 0.25 + h * 0.12 });
   };
   for (let i = 0; i < (low ? 46 : 70); i++) {
     const side = i % 4;
     let x, z;
     if (side === 0) { x = -17.5 - rnd() * 14; z = -22 + rnd() * 48; }
-    else if (side === 1) { x = 17.5 + rnd() * 14; z = -22 + rnd() * 48; }
+    else if (side === 1) { z = -22 + rnd() * 48; x = z > -15 && z < 19 ? 36.5 + rnd() * 12 : 17.5 + rnd() * 24; }
     else if (side === 2) { x = -30 + rnd() * 60; z = -17.5 - rnd() * 12; }
     else { x = (rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 25); z = 23 + rnd() * 10; }
     addPine(x, z, 2.6 + rnd() * 2.6);
   }
-  for (const [x, z, h] of [[-6.5, -12.5, 3.8], [6.8, -13, 4.2], [-13, -9, 3.3], [13.5, -8, 3.6], [-13.5, 6, 3.1], [13.8, 9, 3.4], [-12.5, 17, 3]]) addPine(x, z, h);
+  for (const [x, z, h] of [[-6.5, -12.5, 3.8], [6.8, -13, 4.2], [-13, -9, 3.3], [13.5, -8, 3.6], [-13.5, 6, 3.1], [13.8, 12, 3.4], [-12.5, 17, 3], [16, -4, 3.6], [33, -6, 4.2], [33.5, 14, 3.8], [21, 15.5, 3.3]]) addPine(x, z, h);
   addPine(-4.2, -9.4, 2.6, true);
   updates.push((t) => deco.forEach((d) => d.userData.update(t)));
   statics.add(pines);
@@ -203,34 +210,79 @@ export function buildWorld(THREE, { low = false } = {}) {
     signMat.map = signTex.t; signMat.emissiveMap = signTex.t; signMat.needsUpdate = true;
   }
 
-  // 마을 게시판
-  const papers = new THREE.Group();
+  // 교회 (모든 마을에 똑같이 있어요)
+  const church = createChurch(THREE);
+  church.group.position.set(SPOTS.church[0], 0, SPOTS.church[1]);
+  church.group.rotation.y = -Math.PI / 2;
+  group.add(church.group);
+  updates.push((t) => church.update(t));
   {
-    const [bx, bz] = SPOTS.board, g = new THREE.Group();
-    g.position.set(bx, 0, bz); g.rotation.y = 0.35;
-    for (const x of [-1.1, 1.1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.6, 0.16), WOOD); p.position.set(x, 1.3, 0); p.castShadow = true; g.add(p); }
-    const bd = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.4, 0.12), new THREE.MeshStandardMaterial({ color: '#b98a5a', roughness: 0.9 })); bd.position.set(0, 1.55, 0); bd.castShadow = true; g.add(bd);
-    const fr = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.1, 0.18), DARK); fr.position.set(0, 0.85, 0.02); g.add(fr);
-    for (const s of [-1, 1]) {
-      const r = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.6), DARK); r.position.set(s * 0.65, 2.62, 0); r.rotation.z = -s * 0.45; r.castShadow = true; g.add(r);
-      const rs = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.1, 0.62), SNOW); rs.position.set(s * 0.67, 2.69, 0); rs.rotation.z = -s * 0.45; g.add(rs);
+    const f = church.footprint, [cx, cz] = SPOTS.church;
+    colliders.boxes.push({ minX: cx - f.maxZ, maxX: cx - f.minZ, minZ: cz + f.minX, maxZ: cz + f.maxX });
+    colliders.circles.push({ x: cx - 6.6, z: cz - 3.4, r: 0.35 }, { x: cx - 6.6, z: cz + 2.4, r: 0.35 });
+    // 마을에서 교회까지 돌길
+    const stone = new THREE.MeshStandardMaterial({ color: '#b9b3a8', roughness: 1 });
+    for (let x = GRID.x0 + GRID.cols * GRID.cell + 0.8, i = 0; x < cx - 7; x += 0.85, i++) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.06, 9), stone);
+      st.position.set(x, 0.03, cz + (i % 2 ? 0.35 : -0.35) + Math.sin(i) * 0.1); st.receiveShadow = true; statics.add(st);
     }
-    const title = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.32), new THREE.MeshStandardMaterial({
-      map: canvasTex(THREE, 512, 128, (x, w, h) => { x.fillStyle = '#2f5d3a'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '78px Jua, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('마을 게시판', w / 2, h / 2 + 4); }) }));
-    title.position.set(0, 2.1, 0.07); g.add(title);
-    papers.position.set(0, 1.45, 0.07); g.add(papers);
-    group.add(g);
-    colliders.circles.push({ x: bx, z: bz, r: 1.0 });
+    // 교회 안내 표지판
+    const sg = new THREE.Group(); sg.position.set(12.2, 0, cz - 2.2); sg.rotation.y = -Math.PI / 2 + 0.3;
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.6, 0.14), WOOD); sp.position.y = 0.8; sp.castShadow = true; sg.add(sp);
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 0.08), DARK); sb.position.y = 1.4; sg.add(sb);
+    const sf = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.42), new THREE.MeshStandardMaterial({
+      map: canvasTex(THREE, 320, 96, (x, w, h) => { x.fillStyle = '#6b4024'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff4dc'; x.font = '60px Jua, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('⛪ 교회 →', w / 2, h / 2 + 3); }) }));
+    sf.position.set(0, 1.4, 0.05); sg.add(sf);
+    group.add(sg); colliders.circles.push({ x: 12.2, z: cz - 2.2, r: 0.25 });
   }
-  const paperMats = ['#fffdf3', '#fff2b8', '#ffe1ea', '#e3f1ff'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
-  function setBoardCount(n) {
-    while (papers.children.length) papers.remove(papers.children[0]);
-    for (let i = 0; i < Math.min(n, 6); i++) {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.42), paperMats[i % 4]);
-      p.position.set(-0.7 + (i % 3) * 0.7, i < 3 ? 0.18 : -0.32, 0.001 * i); p.rotation.z = (rnd() - 0.5) * 0.15;
-      papers.add(p);
-      const pin = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshStandardMaterial({ color: '#e0324b' })); pin.position.set(p.position.x, p.position.y + 0.17, 0.02); papers.add(pin);
+
+  // 생일 꾸미기 (풍선 + 케이크)
+  const bday = new THREE.Group(); bday.visible = false; group.add(bday);
+  {
+    const [x, z] = SPOTS.cake;
+    const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 20), new THREE.MeshStandardMaterial({ color: '#fff4f4' })); tbl.position.set(x, 0.75, z); tbl.castShadow = true; bday.add(tbl);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.75, 8), WOOD); leg.position.set(x, 0.37, z); bday.add(leg);
+    const cream = new THREE.MeshStandardMaterial({ color: '#fff7ec', roughness: 0.6 }), berry = new THREE.MeshStandardMaterial({ color: '#e53950', roughness: 0.4 });
+    for (const [r, h, y] of [[0.45, 0.32, 0.95], [0.32, 0.26, 1.24]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), cream); c.position.set(x, y, z); c.castShadow = true; bday.add(c); const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 6, 24), new THREE.MeshStandardMaterial({ color: '#f48fb1' })); band.rotation.x = Math.PI / 2; band.position.set(x, y - h / 2 + 0.03, z); bday.add(band); }
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), berry); b.position.set(x + Math.cos(a) * 0.24, 1.4, z + Math.sin(a) * 0.24); bday.add(b); }
+    const flame = new THREE.MeshStandardMaterial({ color: '#ffd76a', emissive: '#ffa500', emissiveIntensity: 2 });
+    for (let i = 0; i < 3; i++) { const cx2 = x + (i - 1) * 0.14; const cd = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 6), new THREE.MeshStandardMaterial({ color: ['#64b5f6', '#f06292', '#ffd54f'][i] })); cd.position.set(cx2, 1.48, z); bday.add(cd); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), flame); fl.scale.y = 1.6; fl.position.set(cx2, 1.63, z); bday.add(fl); }
+    bday.add(glowSprite(THREE, '#ffc46b', 1.2, [x, 1.65, z], 0.6));
+    const cols = ['#ef5350', '#ffca28', '#42a5f5', '#ab47bc', '#66bb6a', '#ff7043', '#ec407a'];
+    const balloons = [];
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9, bx = x + Math.cos(a) * (0.9 + (i % 2) * 0.3), bz = z + Math.sin(a) * 0.6 - 0.3, by = 2.6 + (i % 3) * 0.35;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.25, emissive: cols[i], emissiveIntensity: 0.15 })); b.scale.y = 1.2; b.position.set(bx, by, bz); b.castShadow = true; bday.add(b);
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, by - 0.8, 4), new THREE.MeshBasicMaterial({ color: '#ffffff' })); str.position.set((bx + x) / 2, (by + 0.8) / 2 - 0.1, (bz + z) / 2); str.lookAt(bx, by, bz); str.rotateX(Math.PI / 2); bday.add(str);
+      balloons.push([b, by, i]);
     }
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.55), new THREE.MeshStandardMaterial({ transparent: true, side: THREE.DoubleSide, map: canvasTex(THREE, 512, 118, (c, w, h) => { const cs = ['#ef5350', '#ffca28', '#42a5f5', '#66bb6a', '#ab47bc']; for (let i = 0; i < 9; i++) { c.fillStyle = cs[i % 5]; c.beginPath(); c.moveTo(i * 57, 0); c.lineTo(i * 57 + 57, 0); c.lineTo(i * 57 + 28, h); c.fill(); } c.fillStyle = 'rgba(255,255,255,.92)'; c.beginPath(); c.roundRect(40, 22, w - 80, h - 44, 30); c.fill(); c.fillStyle = '#d6336c'; c.font = '56px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('생일 축하해요! 🎂', w / 2, h / 2 + 3); }) }));
+    ban.position.set(x, 2.15, z - 0.4); bday.add(ban);
+    updates.push((t) => { if (bday.visible) for (const [b, by, i] of balloons) { b.position.y = by + Math.sin(t * 1.3 + i) * 0.08; } });
+    colliders.circles.push({ x, z, r: -1, bday: true });
+  }
+
+  // 계절 꽃·낙엽 흩뿌리기
+  const seasonal = new THREE.Group(); group.add(seasonal);
+  {
+    const r = (() => { let s2 = 99; return () => (s2 = (s2 * 16807) % 2147483647) / 2147483647; })();
+    const spots = [];
+    for (let i = 0; i < 160; i++) {
+      const x = -15 + r() * 48, z = -15 + r() * 36;
+      if (x > -10.6 && x < 10.6 && z > -6.6 && z < 14.6) continue; // 내 땅은 비워요
+      if (x > 17 && x < 33 && z > -4 && z < 12) continue; // 교회
+      spots.push([x, z]);
+    }
+    const mkInst = (geo, mat, list, seasons, y, sc) => {
+      const im = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D();
+      list.forEach(([x, z], i) => { o.position.set(x, y, z); o.rotation.set(0, r() * 6, 0); o.scale.setScalar(sc * (0.7 + r() * 0.6)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+      im.userData.seasons = seasons; im.receiveShadow = true; seasonal.add(im); return im;
+    };
+    const flowerCols = ['#f48fb1', '#fff176', '#ffffff', '#ce93d8'];
+    flowerCols.forEach((c, k) => mkInst(new THREE.SphereGeometry(0.1, 6, 5), new THREE.MeshStandardMaterial({ color: c }), spots.filter((_, i) => i % 4 === k), ['spring', 'summer'], 0.12, 1));
+    mkInst(new THREE.SphereGeometry(0.22, 6, 4), new THREE.MeshStandardMaterial({ color: '#4f9a45' }), spots, ['spring', 'summer'], 0.02, 1).scale.y = 1;
+    mkInst(new THREE.CircleGeometry(0.35, 7).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d9752d', roughness: 1 }), spots.filter((_, i) => i % 2 === 0), ['autumn'], 0.02, 1);
+    mkInst(new THREE.CircleGeometry(0.3, 7).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#b8442a', roughness: 1 }), spots.filter((_, i) => i % 2 === 1), ['autumn'], 0.021, 1);
   }
 
   // 방명록 받침대
@@ -261,13 +313,30 @@ export function buildWorld(THREE, { low = false } = {}) {
       p.set([Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r], i * 3);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    group.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.35, fog: false, sizeAttenuation: true })));
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff6d8', fog: false }));
+    var stars = new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.35, fog: false, sizeAttenuation: true }));
+    group.add(stars);
+    var moon = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff6d8', fog: false }));
     moon.position.set(-38, 42, -60); group.add(moon);
-    const mg = glowSprite(THREE, '#cfe0ff', 26, [-38, 42, -60], 0.45); mg.material.fog = false; group.add(mg);
+    var mg = glowSprite(THREE, '#cfe0ff', 26, [-38, 42, -60], 0.45); mg.material.fog = false; group.add(mg);
+    var sun = glowSprite(THREE, '#fff3c4', 30, [-38, 46, -60], 0.9); sun.material.fog = false; sun.material.blending = THREE.NormalBlending; group.add(sun);
+    var sunCore = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 16), new THREE.MeshBasicMaterial({ color: '#fffbe8', fog: false })); sunCore.position.set(-38, 46, -60); group.add(sunCore);
   }
 
-  return { group, cabin, colliders, setTitle, setBoardCount, update: (t) => updates.forEach((f) => f(t)), ground };
+  function setSeason(season) {
+    const P = PALETTE[season] || PALETTE.winter;
+    groundMat.color.set(P.ground); groundMat.emissive.set(P.groundEm[0]); groundMat.emissiveIntensity = P.groundEm[1];
+    plotMat.color.set(P.plot); plotMat.emissive.set(P.groundEm[0]); plotMat.emissiveIntensity = P.night ? 0.2 : 0;
+    mtMat.color.set(P.mtn); mtMat.emissiveIntensity = P.night ? 0.4 : 0;
+    stars.visible = moon.visible = mg.visible = P.night;
+    sun.visible = sunCore.visible = !P.night;
+    cabin.setLights(true);
+  }
+  function setBirthday(on) {
+    bday.visible = !!on;
+    const c = colliders.circles.find((k) => k.bday); if (c) c.r = on ? 0.75 : -1;
+  }
+
+  return { group, cabin, church, colliders, setTitle, setSeason, setBirthday, update: (t) => updates.forEach((f) => f(t)), ground };
 }
 
 let glowTex = null;
