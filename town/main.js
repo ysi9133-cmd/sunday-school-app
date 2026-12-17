@@ -524,7 +524,7 @@ $('prompt').addEventListener('click', () => {
 let curSeat = null;
 function seatList() {
   const out = [];
-  for (const s of hall.seats) out.push({ x: s[0], z: s[1], y: 0.42, face: Math.PI, stand: [s[0], s[1] + 0.85], near: [s[0], s[1] + 0.7] });
+  for (const s of hall.seats) out.push({ x: s[0], z: s[1], y: 0.42, face: Math.PI, stand: [s[0], s[1] - 0.9], near: [s[0], s[1] - 0.8] });
   for (const c of hall.cushions) out.push({ x: c.x, z: c.z, y: c.y, face: c.face, stand: [c.x + c.back[0], c.z + c.back[1]], near: [c.x, c.z] });
   return out;
 }

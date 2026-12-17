@@ -593,17 +593,16 @@ export function buildChurchHall(THREE) {
     for (const [x, z] of [[3.2, STAGE_Z - 1.2], [9.5, STAGE_Z + 1]]) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshStandardMaterial({ color: '#e07b24' })); p.scale.y = 0.75; p.position.set(x, x > 5 ? 0.3 : 0.9, z); au.add(p); }
   }
   // 오른쪽 벽 앞: 반 순위표 (이번 달 출석·달란트)
-  const rankSpot = [11.2, 2];
+  const rankSpot = [HALL.maxX - 2.2, 2];
   const rankCanvas = document.createElement('canvas'); rankCanvas.width = 640; rankCanvas.height = 420;
   const rankTex = new THREE.CanvasTexture(rankCanvas); rankTex.colorSpace = THREE.SRGBColorSpace; rankTex.anisotropy = 4;
   {
-    const rb = new THREE.Group(); rb.position.set(13.4, 0, 2); rb.rotation.y = -Math.PI / 2; scene.add(rb);
-    rb.add(ttMesh(new RoundedBoxGeometry(4.3, 3.0, 0.16, 2, 0.08), 'tan')).position.set(0, 2.5, 0);
+    // 오른쪽 벽에 붙은 판 (방 가운데로 나오지 않게)
+    const rb = new THREE.Group(); rb.position.set(HALL.maxX - 0.12, 0, 2); rb.rotation.y = -Math.PI / 2; scene.add(rb);
+    const panel = ttMesh(new RoundedBoxGeometry(4.3, 3.0, 0.16, 2, 0.08), 'tan'); panel.position.set(0, 2.7, 0); rb.add(panel);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 2.63), new THREE.MeshStandardMaterial({ map: rankTex, roughness: 0.9 }));
-    face.position.set(0, 2.5, 0.09); rb.add(face);
-    for (const px of [-1.8, 1.8]) rb.add(ttMesh(new RoundedBoxGeometry(0.18, 1.2, 0.14, 2, 0.05), 'brown')).position.set(px, 0.6, -0.04);
-    const tp = signBoard('🏆 우리 반 순위', { w: 2.4, h: 0.5, y: 4.35, posts: 0, postH: 0, sw: 'yellow', bg: '#fff3c4', border: '#f0c24a' }); rb.add(tp);
-    colliders.boxes.push({ minX: 13.0, maxX: 13.9, minZ: -0.3, maxZ: 4.3 });
+    face.position.set(0, 2.7, 0.09); rb.add(face);
+    const tp = signBoard('🏆 우리 반 순위', { w: 2.4, h: 0.5, y: 4.55, posts: 0, postH: 0, sw: 'yellow', bg: '#fff3c4', border: '#f0c24a' }); tp.position.z = 0.02; rb.add(tp);
   }
   function setRanking(r) {
     const x = rankCanvas.getContext('2d'), w = 640, h = 420;
