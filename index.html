@@ -61,7 +61,7 @@ a.tile{color:inherit;text-decoration:none}
 .tile h3{font-size:22px}
 .tile span{display:block;font-size:13px;color:var(--soft);white-space:nowrap}
 .tile h3{white-space:nowrap}
-.tile i{font-style:normal;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;margin-bottom:10px}
+.tile i{color:#1b2233;font-weight:700;font-size:20px;font-style:normal;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;margin-bottom:10px}
 .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
 .names button{border:2px solid var(--line);background:var(--field);color:var(--ink);border-radius:14px;padding:12px 10px;font:inherit;font-weight:700;font-size:17px;min-height:56px;cursor:pointer;text-align:center}
 .names button small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
@@ -98,22 +98,29 @@ a.tile{color:inherit;text-decoration:none}
 .post{border-top:1px solid var(--line);padding:12px 0}.post h4{margin:0;font-size:17px}.post p{margin:4px 0 0;white-space:pre-wrap;font-size:15px}
 textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--ink);resize:vertical}
 [hidden]{display:none!important}
+/* 관리 화면: 메뉴를 누르면 그 내용만 따로 보여요 */
+#teacher .view{display:none}
+#teacher.inview .view.cur{display:block}
+#teacher.inview .menu,#teacher.inview .welcome,#teacher.inview #tTown,#teacher.inview #claimBox{display:none}
+#teacher:not(.inview) .back{display:none}
+.back{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:700;font-size:17px;min-height:48px;cursor:pointer;margin-top:14px}
+.tileN{display:inline!important;color:#d9472a;font-size:18px!important}
 
 .grades button{min-height:40px;padding:6px 12px;font-size:14px}
 .selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .selbar span{font-weight:700;color:#2563c9;font-size:14px}
 .tal.pick{cursor:pointer;border-radius:12px;padding:10px 8px}
 .tal.pick .ck{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;color:#fff;flex:0 0 auto}
-.tal.pick.on{background:#e8f0ff}
+.tal.pick.on{background:light-dark(#e8f0ff,#24407a)}
 .tal.pick.on .ck{background:#2563c9;border-color:#2563c9}
 .tal .gr{font-size:12px;color:var(--soft);font-weight:700}
-.basket{margin-top:14px;padding:14px;border-radius:16px;background:#fff8e6}
-.basket.stk{background:#eef7ee}
+.basket{margin-top:14px;padding:14px;border-radius:16px;background:light-dark(#fff8e6,#2a2614)}
+.basket.stk{background:light-dark(#eef7ee,#15291c)}
 .basket h4{margin:0 0 8px;font-size:15px}
 .items{display:flex;flex-wrap:wrap;gap:8px}
-.items button{border:2px solid #f0d58a;background:#fff;border-radius:14px;padding:6px 12px;min-height:44px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;color:var(--ink)}
-.items button b{color:#b07800;margin-left:4px}
-#talBasket button{background:#ffe9a8;border-color:#f0c24a}
+.items button{border:2px solid #f0d58a;background:var(--card);border-radius:14px;padding:6px 12px;min-height:44px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;color:var(--ink)}
+.items button b{color:light-dark(#b07800,#ffcc33);margin-left:4px}
+#talBasket button{background:#ffe9a8;border-color:#f0c24a;color:#3a2a00}
 .rep{border-top:1px solid var(--line);padding:12px 0}
 .rep img{width:100%;max-width:320px;border-radius:12px;display:block;margin:6px 0}
 .rep .body{font-weight:700;font-size:16px;margin:4px 0;white-space:pre-wrap}
@@ -206,17 +213,22 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
     <div class="top"><span class="who" id="tWho"></span><button class="out" data-out>로그아웃</button></div>
     <div class="welcome"><span class="badge">선생님</span><h2 id="tHello"></h2></div>
     <div class="menu">
-      <a class="tile" href="#attCard"><div><i style="background:#e3edff">✓</i><h3>출석 현황</h3></div><span>출석 도장 기록</span></a>
-      <a class="tile" href="#talent" data-jump="talent"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>반별 달란트 주기</span></a>
-      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>곧 만들어요</span></div>
-      <a class="tile" href="#roster" id="rosterTile"><div><i style="background:#dff5e3">♪</i><h3>전체 명단</h3></div><span>명단 · 비밀번호 관리</span></a>
+      <a class="tile" href="#attCard" data-view="attCard"><div><i style="background:#e3edff">✓</i><h3>출석 현황</h3></div><span>출석 도장 기록</span></a>
+      <a class="tile" href="#talent" data-view="talent"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>달란트 · 칭찬 스티커</span></a>
+      <a class="tile" href="#boardCard" data-view="boardCard"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>교회 게시판에 올리기</span></a>
+      <a class="tile" href="#roster" data-view="roster"><div><i style="background:#dff5e3">♪</i><h3>전체 명단</h3></div><span>명단 · 비밀번호 관리</span></a>
+      <a class="tile" href="#quizCard" data-view="quizCard"><div><i style="background:#efe3ff">📖</i><h3>암송 말씀</h3></div><span>이번 주 말씀 퀴즈</span></a>
+      <a class="tile" href="#repCard" data-view="repCard"><div><i style="background:#ffe0e0">🚩</i><h3>신고 <span id="repTileN" class="tileN"></span></h3></div><span>신고된 글·그림 처리</span></a>
+      <a class="tile" href="#lockCard" data-view="lockCard"><div><i style="background:#e0f3ff">🔒</i><h3>마을 잠금</h3></div><span>예배·수업 시간</span></a>
+      <a class="tile" href="#admin" data-view="admin" id="adminTile" hidden><div><i style="background:#fff3cc">⚙</i><h3>관리자</h3></div><span>확인 코드 · 선생님</span></a>
     </div>
+    <button class="back" type="button" id="viewBack">‹ 메뉴로</button>
     <a class="townCard" href="town.html" id="tTown">
       <span class="tsheep" aria-hidden="true">🐑</span>
       <span><b>마을 입장</b><small>달란트 무제한</small></span>
       <span class="tgo">입장 ›</span>
     </a>
-    <div class="card" id="talent">
+    <div class="card view" id="talent">
       <h3 style="font-size:24px">반별 달란트</h3>
       <p class="hint" style="font-size:14px;margin-top:6px">① 학생을 눌러 고르고 ② 줄 항목을 눌러 모은 뒤 ③ 한 번에 주기를 눌러요. 숫자를 직접 넣어도 돼요.</p>
       <div class="chips" id="talChips"></div>
@@ -246,13 +258,13 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       <h4 style="margin:22px 0 0;font-size:15px;color:#2563c9">최근 기록</h4>
       <ul class="list" id="talLog"></ul>
     </div>
-    <div class="card" id="attCard">
+    <div class="card view" id="attCard">
       <h3 style="font-size:24px">출석 현황</h3>
       <p class="hint" style="font-size:14px;margin-top:6px">학생이 마을 교회 강대상 앞에서 출석 도장을 찍으면 여기에 보여요. 하루에 한 번, 도장마다 달란트 2개를 자동으로 줘요.</p>
       <div class="chips" id="attDays"></div>
       <div id="attBody"></div>
     </div>
-    <div class="card" id="quizCard">
+    <div class="card view" id="quizCard">
       <h3 style="font-size:24px">이번 주 암송 말씀</h3>
       <p class="hint" style="font-size:14px;margin-top:6px">여기 올린 말씀이 마을 교회의 "말씀 퀴즈"로 나와요. 학생이 빈칸 퀴즈를 다 맞히면 달란트를 받아요(말씀마다 한 번).</p>
       <div id="quizNow" class="hint" style="font-size:15px;margin-top:8px"></div>
@@ -261,12 +273,12 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       <button class="go small" type="button" id="qPost" style="margin-top:8px;width:100%">이번 주 말씀으로 올리기</button>
       <div class="msg" id="qMsg" role="status"></div>
     </div>
-    <div class="card" id="repCard">
+    <div class="card view" id="repCard">
       <h3 style="font-size:24px">신고된 글·그림 <span id="repCount" style="color:#d9472a"></span></h3>
       <p class="hint" style="font-size:14px;margin-top:6px">아이들이 방명록·낙서·기도 쪽지를 신고하면 여기에 모여요.</p>
       <div id="repList"></div>
     </div>
-    <div class="card" id="lockCard">
+    <div class="card view" id="lockCard">
       <h3 style="font-size:24px">마을 잠금 (예배·수업 시간)</h3>
       <p class="hint" style="font-size:14px;margin-top:6px">정한 시간에는 학생이 마을에 들어갈 수 없어요. 선생님은 늘 들어갈 수 있어요.</p>
       <div class="hint" id="lockNow" style="font-size:15px;font-weight:700;margin-top:8px"></div>
@@ -280,7 +292,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       </div>
       <div class="msg" id="lockMsgOut" role="status"></div>
     </div>
-    <div class="card" id="boardCard">
+    <div class="card view" id="boardCard">
       <h3 style="font-size:24px">선생님 게시판</h3>
       <p class="hint" style="font-size:14px;margin-top:6px">여기 쓴 글은 마을 교회 안 게시판에 보여요. 학생은 교회 왼쪽 벽 게시판 앞에 가면 읽을 수 있어요.</p>
       <input id="bTitle" maxlength="40" placeholder="제목 (예: 성탄 발표회 연습)" aria-label="게시판 제목" style="margin-top:10px">
@@ -289,7 +301,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       <div class="msg" id="bMsg" role="status"></div>
       <div id="bList"></div>
     </div>
-    <div class="card" id="admin" hidden>
+    <div class="card view" id="admin" hidden>
       <h3 style="font-size:24px">관리자 <span class="badge" style="vertical-align:middle;margin:0 0 0 6px">관리자</span></h3>
       <label for="tcode">선생님 확인 코드</label>
       <div class="addrow" style="grid-template-columns:minmax(0,1fr) auto;margin-top:0">
@@ -301,7 +313,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       <div id="tList"></div>
       <div class="msg" id="admMsg" role="status"></div>
     </div>
-    <div class="card" id="roster">
+    <div class="card view" id="roster">
       <h3 style="font-size:24px">주일학교 전체 명단 <span id="sCount" style="color:#2563c9"></span></h3>
       <p class="hint" style="font-size:14px;margin-top:6px">학생이 직접 반을 고르고 가입하면 <span class="tag new">새친구</span>로 보여요. 이름과 반을 적어 미리 추가할 수도 있어요. 학생이 비밀번호를 잊으면 "비번 초기화"를 눌러 주세요(다음에 들어올 때 새로 만들어요).</p>
       <form id="addForm" class="addrow" autocomplete="off">
@@ -417,7 +429,7 @@ function enterTeacher(token, name, isAdmin, title) {
   $('tWho').textContent = name + ' ' + me.title;
   $('tHello').textContent = name + ' ' + me.title + ', 환영해요!';
   show('teacher');
-  $('admin').hidden = !me.isAdmin; $('claimBox').hidden = me.isAdmin;
+  $('admin').hidden = !me.isAdmin; $('claimBox').hidden = me.isAdmin; $('adminTile').hidden = !me.isAdmin; tView(location.hash.slice(1));
   $('tWho').textContent = name + ' ' + me.title + (me.isAdmin ? ' · 관리자' : '');
   document.querySelector('#teacher .badge').textContent = me.title;
   if (me.isAdmin) loadAdmin();
@@ -682,8 +694,18 @@ function logout() {
   editing = null; sure = null; mode = 'login'; flags = {};
   show('login'); render(); pwShow(null); loadStudents();
 }
-$('rosterTile').addEventListener('click', e => { e.preventDefault(); $('roster').scrollIntoView({ behavior: 'smooth' }); });
-document.querySelectorAll('[data-jump]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); $(a.dataset.jump).scrollIntoView({ behavior: 'smooth' }); }));
+// 관리 메뉴: 누르면 그 내용만 있는 화면으로 (뒤로 가기 버튼도 돼요)
+const VIEWS = ['talent', 'attCard', 'quizCard', 'repCard', 'lockCard', 'boardCard', 'admin', 'roster'];
+function tView(id) {
+  if (id === 'admin' && !(me && me.isAdmin)) id = '';
+  const ok = VIEWS.includes(id);
+  $('teacher').classList.toggle('inview', ok);
+  for (const v of VIEWS) $(v).classList.toggle('cur', v === id);
+  scrollTo(0, 0);
+}
+document.querySelectorAll('[data-view]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); history.pushState({ v: a.dataset.view }, '', '#' + a.dataset.view); tView(a.dataset.view); }));
+$('viewBack').addEventListener('click', () => { if (history.state && history.state.v) history.back(); else { history.replaceState(null, '', location.pathname + location.search); tView(''); } });
+addEventListener('popstate', () => tView(location.hash.slice(1)));
 
 // 달란트
 let logs = [], talCls = '';
@@ -790,7 +812,7 @@ const REP_KIND = { guestbook: '방명록', doodle: '낙서 그림', prayer: '기
 async function loadReports() {
   try {
     const list = await rpc('teacher_reports', { p_token: me.token });
-    $('repCount').textContent = list.length ? list.length + '건' : '';
+    $('repCount').textContent = list.length ? list.length + '건' : ''; $('repTileN').textContent = list.length ? list.length : '';
     const box = $('repList'); box.textContent = '';
     if (!list.length) { box.append(el('p', 'empty', '신고된 것이 없어요. 👍')); return; }
     for (const r of list) {
@@ -945,7 +967,7 @@ $('claimGo').addEventListener('click', async () => {
     await rpc('admin_claim', { p_token: me.token, p_code: $('acode').value.trim() });
     $('acode').value = ''; $('claimCard').hidden = true;
     enterTeacher(me.token, me.name, true, me.title);
-    $('admin').scrollIntoView({ behavior: 'smooth' });
+    history.pushState({ v: 'admin' }, '', '#admin'); tView('admin');
   } catch (e) { $('claimMsg').textContent = e.message; $('claimMsg').className = 'msg'; }
   finally { b.disabled = false; }
 });
