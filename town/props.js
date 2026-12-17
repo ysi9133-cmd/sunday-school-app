@@ -1,6 +1,7 @@
 // 마을 물건 3D 모델 + 상점 목록 (오리지널 디자인)
 // 한 칸 = 2 x 2 (가운데 0,0 / 바닥 y=0). makeProp(THREE, key) → Group
 import { createSnowyPine } from './cabin3d.js';
+import { model } from './assets.js';
 
 // [key, 이름, 가격(표시용, 실제 가격은 서버 village_shop), 부딪힘 반지름(0=지나갈 수 있음)]
 export const VILLAGE_ITEMS = [
@@ -11,6 +12,8 @@ export const VILLAGE_ITEMS = [
   ['candles', '촛불', 3, 0.4], ['pond', '얼음 연못', 4, 0], ['campfire', '모닥불', 4, 0.7], ['star_lamp', '별 등불', 4, 0.25],
   ['tent', '텐트', 5, 0.9], ['xmas_tree', '크리스마스트리', 6, 0.8], ['igloo', '이글루', 7, 0.95], ['house', '작은 집', 8, 0.95],
   ['chapel', '작은 예배당', 12, 0.95],
+  ['flower_white', '하얀 꽃', 1, 0], ['hedge', '네모 덤불', 2, -1], ['chick', '아기 새', 3, 0], ['picnic', '소풍 돗자리', 4, 0],
+  ['big_tree', '큰 나무', 4, 0.6], ['fountain', '분수', 6, 0.95],
 ];
 export const ITEM = Object.fromEntries(VILLAGE_ITEMS.map(([k, n, p, r]) => [k, { name: n, price: p, r }]));
 
@@ -48,7 +51,7 @@ export function makeProp(THREE, key) {
       for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.28; const p = m(sph(0.07, 8, 6), mat(THREE, petal), x + Math.cos(a) * 0.08, h, z + Math.sin(a) * 0.08); p.scale.y = 0.5; }
       m(sph(0.055, 8, 6), mat(THREE, center), x, h + 0.02, z);
     }
-    const s = m(sph(0.6, 14, 8), SNOW, 0, -0.42, 0); s.scale.set(1.3, 0.8, 1.3);
+    const base = m(sph(0.5, 14, 8), mat(THREE, '#6cc04a'), 0, -0.36, 0); base.scale.set(1.3, 0.8, 1.3);
   };
   const roundTree = (apples) => {
     m(new THREE.CylinderGeometry(0.13, 0.18, 1.3, 8), WOOD, 0, 0.65, 0);
@@ -59,7 +62,26 @@ export function makeProp(THREE, key) {
     }
     if (apples) for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1.3 + (i % 3) * 0.25; m(sph(0.09, 10, 8), mat(THREE, '#e0302f', { roughness: 0.4 }), Math.cos(a) * 0.72, y, Math.sin(a) * 0.72); }
   };
+  const tt = (k, o = {}) => { const t = model(k, o); g.add(t); return t; };
   switch (key) {
+    case 'tree': tt('tt/park/tree', { s: 0.78, fol: true }); g.userData.key = key; return g;
+    case 'big_tree': tt('tt/park/tree_large', { s: 0.85, fol: true }); return g;
+    case 'apple_tree': { tt('tt/park/tree', { s: 0.8, fol: true }); for (let i = 0; i < 7; i++) { const a = i * 0.9; const ap = tt('tt/picnic/apple', { s: 0.5, x: Math.cos(a) * 0.82, z: Math.sin(a) * 0.82 }); ap.position.y = 1.5 + (i % 3) * 0.32; } return g; }
+    case 'pine': tt('tt/house/tree', { s: 0.82, fol: true }); return g;
+    case 'bush': tt('tt/park/bush_large', { s: 0.95, fol: true }); return g;
+    case 'grass': for (const [x, z, k] of [[-0.4, -0.3, 'A'], [0.35, -0.2, 'B'], [0, 0.35, 'A'], [-0.35, 0.45, 'B'], [0.45, 0.4, 'A']]) tt('tt/park/grass_' + k, { s: 1.1, x, z, ry: x * 7, fol: true }); return g;
+    case 'path': tt('tt/park/cobble_stones_large', { s: 0.95, ry: 0.3 }); return g;
+    case 'fence': tt('tt/house/fence_straight_long', { s: 0.8 }).scale.x = 0.8; return g;
+    case 'bench': tt('tt/park/bench', { s: 0.9 }); return g;
+    case 'lamp': tt('tt/park/street_lantern', { s: 0.62 }); return g;
+    case 'mailbox': tt('tt/house/mailbox', { s: 0.95 }); return g;
+    case 'fountain': tt('tt/park/fountain', { s: 0.47 }); return g;
+    case 'hedge': tt('tt/park/hedge_straight', { s: 0.95, fol: true }); return g;
+    case 'flower_white': for (const [x, z, k] of [[-0.35, -0.25, 'A'], [0.3, -0.3, 'B'], [0, 0.3, 'A'], [-0.4, 0.4, 'A'], [0.45, 0.35, 'B'], [0.05, -0.05, 'A']]) tt('tt/park/flower_' + k, { s: 1.6, x, z, ry: x * 9 }); tt('tt/park/grass_A', { s: 0.8, x: 0.2, z: 0.1, fol: true }); return g;
+    case 'chick': { const birds = [tt('tt/park/bird', { s: 0.9, x: -0.3, z: 0.1 }), tt('tt/park/bird', { s: 0.75, x: 0.35, z: -0.2, ry: 1 }), tt('tt/park/bird', { s: 0.65, x: 0.2, z: 0.45, ry: -0.8 })];
+      birds.forEach((b) => (b.userData.live = true)); anim.push((t) => birds.forEach((b, i) => { b.position.y = Math.abs(Math.sin(t * 6 + i * 2)) * 0.12; b.rotation.y = Math.sin(t * 0.8 + i) * 1.2; }));
+      g.userData.update = (t) => anim.forEach((f) => f(t)); g.userData.key = key; return g; }
+    case 'picnic': tt('tt/picnic/picnic_blanket_red', { s: 0.42 }); tt('tt/picnic/picnic_basket_round', { s: 0.55, x: -0.4, z: -0.2 }); tt('tt/picnic/teapot', { s: 0.45, x: 0.4, z: 0.25 }); tt('tt/picnic/apple', { s: 0.6, x: 0.1, z: -0.4 }); return g;
     case 'flower_red': flowers('#ff5a5f', '#ffd23f'); break;
     case 'flower_yellow': flowers('#ffcc33', '#e8890c'); break;
     case 'grass': {

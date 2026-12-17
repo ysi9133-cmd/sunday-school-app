@@ -11,6 +11,7 @@ import { createPastor, freshGreeting, callName } from './pastor.js';
 import { SEASONS, PALETTE, SEASON_NAME, applySeasonVisibility, createFall } from './season.js';
 import { createPresence } from './presence.js';
 import { cozify } from './cozy.js';
+import { preload, VILLAGE_MODELS } from './assets.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -36,13 +37,14 @@ async function rpc(fn, args) {
   return data;
 }
 const T = session.token;
+await preload(VILLAGE_MODELS);
 
 // ───────── 3D 기본 ─────────
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);

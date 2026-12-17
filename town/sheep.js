@@ -4,7 +4,7 @@
 // sheep.emote('happy' | 'cry' | 'pray' | 'wave'), sheep.say('말풍선'), sheep.sit(true), sheep.setLook(gender, look), sheep.setName('이름')
 
 export const WOOL_COLORS = {
-  '': '#f7f2e8', wool_pink: '#f7c6d4', wool_sky: '#bcd9f4', wool_mint: '#bfe8d3', wool_lemon: '#f6e7a1',
+  '': '#fffaf2', wool_pink: '#f7c6d4', wool_sky: '#bcd9f4', wool_mint: '#bfe8d3', wool_lemon: '#f6e7a1',
   wool_lavender: '#d8c8f0', wool_cocoa: '#b88b6a', wool_gray: '#b9bac3'
 };
 export const BAG_COLORS = { boy: '#79abe0', girl: '#f29fb6', '': '#efe2c6' };
@@ -17,7 +17,7 @@ function shared(THREE) {
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
   // 곱슬 털 무늬: 작은 소용돌이를 빽빽하게
   const curls = [];
-  for (let i = 0; i < 150; i++) curls.push([r() * 512, r() * 512, 14 + r() * 16, r() * 6.28]);
+  for (let i = 0; i < 78; i++) curls.push([r() * 512, r() * 512, 22 + r() * 18, r() * 6.28]);
   const spiral = (x, cx, cy, R, a0) => {
     x.beginPath();
     for (let k = 0; k <= 60; k++) {
@@ -42,22 +42,23 @@ function shared(THREE) {
     }
   };
   const woolMap = canvas(512, 512, (x, w) => {
-    x.fillStyle = '#f4efe6'; x.fillRect(0, 0, w, w);
+    x.fillStyle = '#f3eee6'; x.fillRect(0, 0, w, w);
     blobs(x, w, (X, Y, R) => {
-      const g = x.createRadialGradient(X - R * 0.2, Y - R * 0.25, R * 0.1, X, Y, R);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#faf7f1'); g.addColorStop(1, 'rgba(225,215,200,0)');
+      const g = x.createRadialGradient(X - R * 0.25, Y - R * 0.3, R * 0.05, X, Y, R);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#fcf9f3'); g.addColorStop(0.85, '#efe6d8'); g.addColorStop(1, 'rgba(220,205,185,0)');
       x.fillStyle = g; x.beginPath(); x.arc(X, Y, R, 0, 7); x.fill();
     });
-    drawCurls(x, w, 'rgba(170,155,135,0.13)', 5);
+    drawCurls(x, w, 'rgba(150,125,100,0.24)', 7);
+    x.save(); x.translate(-2, -2); drawCurls(x, w, 'rgba(255,255,255,0.75)', 3); x.restore();
   });
   const woolBump = canvas(512, 512, (x, w) => {
-    x.fillStyle = '#5a5a5a'; x.fillRect(0, 0, w, w);
+    x.fillStyle = '#404040'; x.fillRect(0, 0, w, w);
     blobs(x, w, (X, Y, R) => {
       const g = x.createRadialGradient(X, Y, 0, X, Y, R);
-      g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.6, 'rgba(200,200,200,0.5)'); g.addColorStop(1, 'rgba(90,90,90,0)');
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.6, 'rgba(210,210,210,0.7)'); g.addColorStop(1, 'rgba(64,64,64,0)');
       x.fillStyle = g; x.beginPath(); x.arc(X, Y, R, 0, 7); x.fill();
     });
-    drawCurls(x, w, 'rgba(40,40,40,0.55)', 5);
+    drawCurls(x, w, 'rgba(20,20,20,0.8)', 7);
   });
   const feltBump = canvas(128, 128, (x, w) => {
     const img = x.createImageData(w, w);
@@ -71,7 +72,7 @@ function shared(THREE) {
     return t;
   };
   const S = {
-    woolMap: tex(woolMap, 1.5), woolBump: tex(woolBump, 1.5, false), feltBump: tex(feltBump, 3, false),
+    woolMap: tex(woolMap, 1.4), woolBump: tex(woolBump, 1.4, false), feltBump: tex(feltBump, 3, false),
     blob: new Map(), canvas, rnd: r,
   };
   cache.set(THREE, S);
@@ -79,8 +80,8 @@ function shared(THREE) {
 }
 
 // 울퉁불퉁 곱슬 덩어리
-function curlyBlob(THREE, S, rx, ry, rz, seed, lumps = 26, amp = 0.12) {
-  const key = [rx, ry, rz, seed, lumps, amp].join();
+function curlyBlob(THREE, S, rx, ry, rz, seed, lumps = 26, amp = 0.12, sharp = 28) {
+  const key = [rx, ry, rz, seed, lumps, amp, sharp].join();
   if (S.blob.has(key)) return S.blob.get(key);
   let s = seed;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -89,14 +90,14 @@ function curlyBlob(THREE, S, rx, ry, rz, seed, lumps = 26, amp = 0.12) {
     const u = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - u * u);
     centers.push([new THREE.Vector3(Math.cos(a) * q, u, Math.sin(a) * q), 0.5 + r() * 0.5]);
   }
-  const g = new THREE.SphereGeometry(1, 56, 40);
+  const g = new THREE.SphereGeometry(1, sharp > 40 ? 84 : 56, sharp > 40 ? 60 : 40);
   const p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     let b = 0;
     for (const [c, k] of centers) {
       const d = 1 - v.dot(c);
-      b += k * Math.exp(-d * 28);
+      b += k * Math.exp(-d * sharp);
     }
     const f = 1 + amp * Math.min(1.3, b) - amp * 0.35;
     p.setXYZ(i, v.x * rx * f, v.y * ry * f, v.z * rz * f);
@@ -126,11 +127,12 @@ function drawFace(x, w, h, mode) {
   };
   const openEyes = (tears) => {
     for (const cx of ex) {
-      x.fillStyle = '#1d1a1f'; x.beginPath(); x.ellipse(cx, ey, w * 0.06, h * 0.12, 0, 0, 7); x.fill();
-      x.fillStyle = '#3d3a46'; x.beginPath(); x.ellipse(cx, ey + h * 0.035, w * 0.042, h * 0.07, 0, 0, 7); x.fill();
+      x.fillStyle = '#1d1a1f'; x.beginPath(); x.ellipse(cx, ey, w * 0.07, h * 0.135, 0, 0, 7); x.fill();
+      const eg = x.createRadialGradient(cx, ey + h * 0.05, 0, cx, ey + h * 0.04, w * 0.06); eg.addColorStop(0, '#6d6a80'); eg.addColorStop(1, 'rgba(60,58,72,0)');
+      x.fillStyle = eg; x.beginPath(); x.ellipse(cx, ey + h * 0.04, w * 0.055, h * 0.08, 0, 0, 7); x.fill();
       if (tears) { x.fillStyle = 'rgba(120,190,255,0.85)'; x.beginPath(); x.ellipse(cx, ey + h * 0.06, w * 0.05, h * 0.045, 0, 0, Math.PI); x.fill(); }
-      x.fillStyle = '#fff'; x.beginPath(); x.arc(cx + w * 0.02, ey - h * 0.045, w * 0.022, 0, 7); x.fill();
-      x.beginPath(); x.arc(cx - w * 0.016, ey + h * 0.035, w * 0.009, 0, 7); x.fill();
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(cx + w * 0.024, ey - h * 0.05, w * 0.026, 0, 7); x.fill();
+      x.beginPath(); x.arc(cx - w * 0.02, ey + h * 0.04, w * 0.011, 0, 7); x.fill();
       for (let k = 0; k < 4; k++) { x.fillStyle = 'rgba(255,255,255,0.7)'; x.beginPath(); x.arc(cx + (k - 1.5) * w * 0.012, ey + h * 0.06 - (k % 2) * h * 0.02, w * 0.004, 0, 7); x.fill(); }
     }
   };
@@ -154,7 +156,12 @@ function drawFace(x, w, h, mode) {
     x.beginPath(); x.moveTo(nx, ny + h * 0.05); x.lineTo(nx, ny + h * 0.09); x.stroke();
   };
   const my = h * 0.69;
-  if (mode === 'smile' || mode === 'blink') {
+  if (mode === 'wave') {
+    brow(0); openEyes(false); nose();
+    x.fillStyle = '#7a2c3a';
+    x.beginPath(); x.moveTo(w * 0.445, my); x.quadraticCurveTo(w * 0.5, my - h * 0.01, w * 0.555, my); x.quadraticCurveTo(w * 0.545, my + h * 0.1, w * 0.5, my + h * 0.1); x.quadraticCurveTo(w * 0.455, my + h * 0.1, w * 0.445, my); x.fill();
+    x.fillStyle = '#f08ca0'; x.beginPath(); x.ellipse(w * 0.5, my + h * 0.075, w * 0.03, h * 0.022, 0, 0, 7); x.fill();
+  } else if (mode === 'smile' || mode === 'blink') {
     brow(0);
     mode === 'blink' ? closedArc(false) : openEyes(false);
     nose();
@@ -188,7 +195,7 @@ export function createSheep(THREE, opts = {}) {
   const all = [];
   const add = (parent, m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; parent.add(m); all.push(m); return m; };
 
-  const wool = new THREE.MeshPhysicalMaterial({ color: WOOL_COLORS[''], map: S.woolMap, bumpMap: S.woolBump, bumpScale: 3, roughness: 1, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color('#ffffff') });
+  const wool = new THREE.MeshPhysicalMaterial({ color: WOOL_COLORS[''], map: S.woolMap, bumpMap: S.woolBump, bumpScale: 3.5, roughness: 1, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color('#ffffff') });
   const felt = new THREE.MeshPhysicalMaterial({ color: '#f3e6d3', bumpMap: S.feltBump, bumpScale: 0.6, roughness: 0.95, sheen: 0.8, sheenRoughness: 0.5, sheenColor: new THREE.Color('#fff6ea') });
   const hoof = new THREE.MeshStandardMaterial({ color: '#d9c3a5', roughness: 0.9, bumpMap: S.feltBump, bumpScale: 0.5 });
   const pink = new THREE.MeshStandardMaterial({ color: '#f1a8b6', roughness: 0.9 });
@@ -209,7 +216,7 @@ export function createSheep(THREE, opts = {}) {
   }
   // 몸통
   const torso = new THREE.Group(); torso.position.y = 0.46; root.add(torso);
-  add(torso, new THREE.Mesh(curlyBlob(THREE, S, 0.31, 0.3, 0.28, 11, 30, 0.13), wool));
+  add(torso, new THREE.Mesh(curlyBlob(THREE, S, 0.31, 0.3, 0.28, 11, 70, 0.15, 64), wool));
   const tail = add(torso, new THREE.Mesh(curlyBlob(THREE, S, 0.09, 0.09, 0.08, 3, 8, 0.2), wool)); tail.position.set(0, -0.06, -0.29);
   // 팔
   const arms = [];
@@ -250,9 +257,9 @@ export function createSheep(THREE, opts = {}) {
 
   // 머리
   const head = new THREE.Group(); head.position.y = 1.0; root.add(head);
-  add(head, new THREE.Mesh(curlyBlob(THREE, S, 0.37, 0.35, 0.34, 21, 34, 0.12), wool));
+  add(head, new THREE.Mesh(curlyBlob(THREE, S, 0.37, 0.35, 0.34, 21, 85, 0.14, 70), wool));
   // 얼굴 (크림색 펠트) + 표정 그림
-  const FR = [0.285, 0.245, 0.19], FC = new THREE.Vector3(0, -0.075, 0.2);
+  const FR = [0.305, 0.265, 0.2], FC = new THREE.Vector3(0, -0.085, 0.205);
   const face = add(head, new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), felt));
   face.scale.set(...FR); face.position.copy(FC);
   const PH = 2.1, TH = 1.75, faceTex = {};
@@ -275,7 +282,7 @@ export function createSheep(THREE, opts = {}) {
     return new THREE.Vector3(n.x * FR[0], n.y * FR[1], n.z * FR[2]).multiplyScalar(1 + out).add(FC);
   };
   // 앞머리 곱슬
-  const fringe = add(head, new THREE.Mesh(curlyBlob(THREE, S, 0.2, 0.1, 0.12, 33, 10, 0.25), wool));
+  const fringe = add(head, new THREE.Mesh(curlyBlob(THREE, S, 0.2, 0.1, 0.12, 33, 14, 0.25, 45), wool));
   fringe.position.set(0, 0.13, 0.25); fringe.rotation.x = -0.35;
   // 귀
   const ears = [];

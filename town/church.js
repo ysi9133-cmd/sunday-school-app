@@ -1,6 +1,9 @@
 // 마을 교회 (바깥 모습) + 교회 안 (넓은 예배당). 오리지널 디자인.
 // createChurch(THREE) → { group, update(t), door:[x,z] (로컬), size }
 // buildChurchHall(THREE) → 교회 안 방 정보 (main.js 의 방 형식)
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { model, ttMesh } from './assets.js';
+import { signBoard } from './signs.js';
 
 let TEX = null;
 export function canvasTex(THREE, w, h, draw, repeat) {
@@ -90,29 +93,22 @@ function archShape(THREE, w, h) {
   return s;
 }
 function archWindow(THREE, w, h, opts = {}) {
-  const m = mats(THREE), g = new THREE.Group();
-  const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(THREE, w, h), 12), opts.glass || m.glass);
+  const g = new THREE.Group();
+  const glassMat = opts.glass || new THREE.MeshStandardMaterial({ color: '#c4e8ff', emissive: '#a6d8ff', emissiveIntensity: 0.3, roughness: 0.25 });
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(THREE, w, h), 12), glassMat);
   glass.position.z = 0.01; g.add(glass);
-  // 테두리 벽돌
-  const n = 9, r = w / 2;
-  for (let i = 0; i <= n; i++) {
-    const a = Math.PI - (i / n) * Math.PI;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.14), m.brickRed);
-    b.position.set(Math.cos(a) * (r + 0.1), h - r + Math.sin(a) * (r + 0.1), 0.04); b.rotation.z = a - Math.PI / 2; b.castShadow = true; g.add(b);
-  }
-  for (const sx of [-1, 1]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.14, h - r, 0.1), m.darkWood); s.position.set(sx * (r + 0.02), (h - r) / 2, 0.04); g.add(s); }
-  // 창살
+  const fr = archFrame(THREE, w, h, 0.16, opts.frame || 'white'); fr.position.z = -0.02; g.add(fr);
   if (!opts.noBars) {
-    const v = new THREE.Mesh(new THREE.BoxGeometry(0.06, h - 0.05, 0.06), m.darkWood); v.position.set(0, h / 2, 0.05); g.add(v);
-    for (const y of [h * 0.33, h * 0.62]) { const hb = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.06), m.darkWood); hb.position.set(0, y, 0.05); g.add(hb); }
+    const v = ttMesh(new RoundedBoxGeometry(0.07, h - 0.08, 0.07, 1, 0.03), opts.frame || 'white'); v.position.set(0, h / 2, 0.05); g.add(v);
+    const hb = ttMesh(new RoundedBoxGeometry(w, 0.07, 0.07, 1, 0.03), opts.frame || 'white'); hb.position.set(0, h * 0.55, 0.05); g.add(hb);
   }
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.12, 0.26), m.brickRed); sill.position.set(0, -0.06, 0.1); sill.castShadow = true; g.add(sill);
+  const sill = ttMesh(new RoundedBoxGeometry(w + 0.45, 0.14, 0.3, 2, 0.06), 'sky'); sill.position.set(0, -0.06, 0.12); g.add(sill);
   return g;
 }
 // 계절에 따라 바뀌는 꽃상자
 function flowerBox(THREE, w, seasonal) {
   const m = mats(THREE), g = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, 0.32), m.timber); box.position.y = 0.15; box.castShadow = true; g.add(box);
+  const box = ttMesh(new RoundedBoxGeometry(w, 0.32, 0.34, 2, 0.08), 'tan'); box.position.y = 0.15; g.add(box);
   const soil = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.04, 0.24), m.soil); soil.position.y = 0.3; g.add(soil);
   const cols = ['#f06292', '#ffb74d', '#ffd54f', '#ba68c8', '#ffffff', '#ef5350'];
   const r = rand(Math.round(w * 100) + 3);
@@ -167,151 +163,149 @@ function gableWall(THREE, parent, hw, ey, ry, z, mat, depth = 0.3) {
 function brickMat(THREE, rx, ry) { const m = mats(THREE); const b = m.brick.clone(); b.map = m.brick.map.clone(); b.map.needsUpdate = true; b.map.repeat.set(rx, ry); return b; }
 
 export function createChurch(THREE) {
-  const m = mats(THREE);
   const g = new THREE.Group(); g.name = 'church';
   const updates = [];
-  // 기단
-  box(THREE, 12.4, 0.3, 12.8, m.stone, -1, 0.15, -0.6, g);
-  // 본당 x[-3.5,3.5] z[-6,4]
-  const NW = 3.5, NH = 3.6, NZ0 = -6, NZ1 = 4;
-  box(THREE, NW * 2, NH, NZ1 - NZ0, brickMat(THREE, 3.5, 1.8), 0, 0.3 + NH / 2, (NZ0 + NZ1) / 2, g);
-  gableWall(THREE, g, NW, NH + 0.3, 6.6, NZ0 + 0.15, brickMat(THREE, 1, 1));
-  gableWall(THREE, g, NW, NH + 0.3, 6.6, NZ1 - 0.15, brickMat(THREE, 1, 1));
-  gableRoof(THREE, g, NW, NH + 0.3, 6.6, NZ0, NZ1);
-  // 옆 날개 (왼쪽, 낮게) x[-5.8,-3.5] z[-3,2.6]
-  box(THREE, 2.3, 2.6, 5.6, brickMat(THREE, 1.2, 1.3), -4.65, 0.3 + 1.3, -0.2, g);
+  const circles = [];
+  const RB = (w, h, d, r = 0.12, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
+  const add = (mesh, x, y, z, parent = g) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
+  // 받침돌
+  add(ttMesh(RB(12.2, 0.4, 12.6, 0.18), 'steel', { lo: 0, hi: 0.45 }), -0.9, 0.2, -0.7);
+  // 본당 x[-3.5,3.5] z[-6,3]
+  const NW = 3.5, NH = 3.8, NZ0 = -6, NZ1 = 3, base = 0.4;
+  add(ttMesh(RB(NW * 2, NH, NZ1 - NZ0, 0.22, 3), 'white', { lo: 0, hi: 0.55 }), 0, base + NH / 2, (NZ0 + NZ1) / 2);
+  // 아래 띠 (파스텔 하늘색)
+  add(ttMesh(RB(NW * 2 + 0.2, 0.55, NZ1 - NZ0 + 0.2, 0.18), 'sky', { lo: 0.1, hi: 0.6 }), 0, base + 0.27, (NZ0 + NZ1) / 2);
+  // 모서리 기둥
+  for (const [x, z] of [[-NW, NZ1], [NW, NZ1], [NW, NZ0], [-NW, NZ0]]) add(ttMesh(RB(0.42, NH + 0.1, 0.42, 0.14), 'sky', { lo: 0.05, hi: 0.55 }), x, base + NH / 2, z);
+  scallopRoof(THREE, g, NW, base + NH, base + NH + 2.9, NZ0, NZ1, { over: 0.55 });
+  gable(THREE, g, NW - 0.05, base + NH, base + NH + 2.9, NZ1 - 0.12, 'white');
+  gable(THREE, g, NW - 0.05, base + NH, base + NH + 2.9, NZ0 + 0.12, 'white');
+  // 옆 날개 (왼쪽, 낮게)
+  add(ttMesh(RB(2.4, 2.7, 5.4, 0.2), 'white', { lo: 0, hi: 0.55 }), -4.7, base + 1.35, -1.6);
+  add(ttMesh(RB(2.6, 0.5, 5.6, 0.16), 'sky', { lo: 0.1, hi: 0.6 }), -4.7, base + 0.25, -1.6);
   {
-    const run = 2.8, rise = 1.4, len = Math.hypot(run, rise), ang = Math.atan2(rise, run);
-    const tile = m.tile.clone(); tile.map = m.tile.map.clone(); tile.map.needsUpdate = true; tile.map.repeat.set(len / 1.6, 4);
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 6.4), tile); slab.position.set(-3.5 - run / 2 + 0.25, 2.9 + rise / 2 + 0.05, -0.2); slab.rotation.z = ang; slab.castShadow = true; g.add(slab);
-    const sn = new THREE.Mesh(new THREE.BoxGeometry(len * 0.95, 0.1, 6.2), m.snow); sn.position.set(slab.position.x, slab.position.y + 0.13, -0.2); sn.rotation.z = ang; g.add(sn);
-    const w = archWindow(THREE, 0.9, 1.3); w.position.set(-4.65, 1.0, 2.62); g.add(w);
-    const fb = flowerBox(THREE, 1.2); fb.position.set(-4.65, 0.75, 2.85); g.add(fb);
-    const w2 = archWindow(THREE, 0.8, 1.2); w2.position.set(-5.82, 1.0, -0.2); w2.rotation.y = -Math.PI / 2; g.add(w2);
+    const lean = new THREE.Group(); lean.position.set(-4.7, base + 2.7, -1.6); g.add(lean);
+    for (let i = 0; i < 4; i++) { const r = ttMesh(RB(0.9, 0.24, 6.1, 0.1), i % 2 ? 'orange' : 'red', { lo: 0.05, hi: 0.6 }); r.position.set(-1.0 + i * 0.62, 0.2 + i * 0.34, 0); r.rotation.z = 0.5; lean.add(r); }
+    const w = archWindow(THREE, 0.9, 1.25); w.position.set(-5.92, base + 0.75, -1.6); w.rotation.y = -Math.PI / 2; g.add(w);
   }
-  // 앞 탑 x[-1.7,1.7] z[3.2,5.4]
-  const TW = 1.7, TH = 5.3, TZ0 = 3.0, TZ1 = 5.4;
-  box(THREE, TW * 2, TH, TZ1 - TZ0, brickMat(THREE, 1.7, 2.6), 0, 0.3 + TH / 2, (TZ0 + TZ1) / 2, g);
-  gableWall(THREE, g, TW, TH + 0.3, 7.3, TZ1 - 0.15, brickMat(THREE, 0.8, 0.6));
-  gableWall(THREE, g, TW, TH + 0.3, 7.3, TZ0 + 0.15, brickMat(THREE, 0.8, 0.6));
-  gableRoof(THREE, g, TW, TH + 0.3, 7.3, TZ0, TZ1, { over: 0.35 });
-  // 나무 기둥과 띠
-  for (const [x, z] of [[-TW, TZ1], [TW, TZ1], [-NW, NZ1], [NW, NZ1], [NW, NZ0], [-NW, NZ0], [-5.8, 2.6], [-5.8, -3]]) {
-    const h = Math.abs(x) === TW ? TH : (Math.abs(x) > 5 ? 2.6 : NH);
-    box(THREE, 0.28, h, 0.28, m.timber, x, 0.3 + h / 2, z, g);
-  }
-  box(THREE, TW * 2 + 0.3, 0.26, 0.3, m.timber, 0, 3.45, TZ1 + 0.02, g);
-  box(THREE, 0.26, 0.26, TZ1 - TZ0, m.timber, TW + 0.02, 3.45, (TZ0 + TZ1) / 2, g);
-  box(THREE, 0.26, 0.26, TZ1 - TZ0, m.timber, -TW - 0.02, 3.45, (TZ0 + TZ1) / 2, g);
-  box(THREE, NW * 2 + 0.2, 0.24, 0.26, m.timber, 0, NH + 0.3, NZ1 + 0.02, g);
-  // 십자가
+  // 앞 종탑 x[-1.7,1.7] z[2.6,5.2]
+  const TW = 1.75, TH = 6.4, TZ0 = 2.4, TZ1 = 5.0;
+  add(ttMesh(RB(TW * 2, TH, TZ1 - TZ0, 0.22, 3), 'white', { lo: 0, hi: 0.5 }), 0, base + TH / 2, (TZ0 + TZ1) / 2);
+  add(ttMesh(RB(TW * 2 + 0.2, 0.55, TZ1 - TZ0 + 0.2, 0.16), 'sky', { lo: 0.1, hi: 0.6 }), 0, base + 0.27, (TZ0 + TZ1) / 2);
+  for (const x of [-TW, TW]) add(ttMesh(RB(0.42, TH + 0.1, 0.42, 0.14), 'sky', { lo: 0.05, hi: 0.55 }), x, base + TH / 2, TZ1);
+  add(ttMesh(RB(TW * 2 + 0.3, 0.3, TZ1 - TZ0 + 0.3, 0.12), 'sky', { lo: 0.1, hi: 0.5 }), 0, base + TH - 1.7, (TZ0 + TZ1) / 2);
+  // 종탑 지붕 (네모 뿔) + 십자가
   {
-    const c = new THREE.Group(); c.position.set(0, 7.45, TZ1 - 0.2);
-    box(THREE, 0.22, 1.6, 0.22, m.darkWood, 0, 0.8, 0, c);
-    box(THREE, 1.0, 0.22, 0.22, m.darkWood, 0, 1.1, 0, c);
-    g.add(c);
+    const roof = new THREE.ConeGeometry(2.75, 2.6, 4, 1); roof.rotateY(Math.PI / 4);
+    add(ttMesh(roof, 'red', { lo: 0.1, hi: 0.75 }), 0, base + TH + 1.25, (TZ0 + TZ1) / 2);
+    const c = new THREE.Group(); c.position.set(0, base + TH + 2.45, (TZ0 + TZ1) / 2); g.add(c);
+    add(ttMesh(RB(0.24, 1.5, 0.24, 0.07), 'yellow', { lo: 0, hi: 0.5 }), 0, 0.75, 0, c);
+    add(ttMesh(RB(0.95, 0.24, 0.24, 0.07), 'yellow', { lo: 0, hi: 0.5 }), 0, 1.05, 0, c);
   }
-  // 탑 위 창문
-  { const w = archWindow(THREE, 1.0, 1.4); w.position.set(0, 3.85, TZ1 + 0.01); g.add(w); }
-  // 문 (빨간 아치 + 금색 고리)
+  // 종 (열린 창 안)
   {
-    const dw = 1.35, dh = 2.25, z = TZ1 + 0.02;
-    const d = new THREE.Mesh(new THREE.ExtrudeGeometry(archShape(THREE, dw, dh), { depth: 0.1, bevelEnabled: false, curveSegments: 14 }), m.door);
-    d.position.set(0, 0.62, z - 0.05); d.castShadow = true; g.add(d);
-    for (let i = 1; i < 4; i++) box(THREE, 0.03, dh - 0.3, 0.02, m.darkWood, -dw / 2 + i * dw / 4, 0.62 + (dh - 0.3) / 2, z + 0.06, g, false);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 24), m.gold); ring.position.set(0, 1.55, z + 0.09); g.add(ring);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), m.gold); knob.position.set(0, 1.74, z + 0.08); g.add(knob);
-    const n = 11, r = dw / 2;
-    for (let i = 0; i <= n; i++) {
-      const a = Math.PI - (i / n) * Math.PI;
-      const b = box(THREE, 0.3, 0.22, 0.2, m.brickRed, Math.cos(a) * (r + 0.13), 0.62 + dh - r + Math.sin(a) * (r + 0.13), z + 0.03, g);
-      b.rotation.z = a - Math.PI / 2;
+    const hole = add(ttMesh(RB(1.5, 1.3, 0.1, 0.1), 'charcoal', { lo: 0.3, hi: 0.9 }), 0, base + TH - 0.85, TZ1 + 0.02);
+    const frame = archFrame(THREE, 1.5, 1.55, 0.22, 'sky'); frame.position.set(0, base + TH - 1.55, TZ1 + 0.05); g.add(frame);
+    const bell = add(ttMesh(new THREE.CylinderGeometry(0.2, 0.42, 0.6, 16), 'yellow', { lo: 0, hi: 0.7 }), 0, base + TH - 0.85, TZ1 - 0.25);
+    updates.push((t) => { bell.rotation.z = Math.sin(t * 1.3) * 0.12; });
+  }
+  // 동그란 창 (하트) — 종탑 가운데
+  { const w = new THREE.Mesh(new THREE.CircleGeometry(0.48, 28), new THREE.MeshStandardMaterial({ color: '#bfe6ff', emissive: '#9fd4ff', emissiveIntensity: 0.25, roughness: 0.3 })); w.position.set(0, base + 3.55, TZ1 + 0.03); g.add(w);
+    const ring = ttMesh(new THREE.TorusGeometry(0.5, 0.09, 10, 28), 'sky'); ring.position.copy(w.position); ring.position.z += 0.02; g.add(ring);
+    const hs = new THREE.Shape(); hs.moveTo(0, -0.18); hs.bezierCurveTo(-0.32, 0.05, -0.15, 0.3, 0, 0.13); hs.bezierCurveTo(0.15, 0.3, 0.32, 0.05, 0, -0.18);
+    const heart = ttMesh(new THREE.ExtrudeGeometry(hs, { depth: 0.04, bevelEnabled: false }), 'pink'); heart.position.set(0, base + 3.55, TZ1 + 0.05); g.add(heart); }
+  // 문: 문틀(아치) 안쪽으로 쏙 들어간 빨간 문 두 짝 + 금색 고리 + 계단
+  {
+    const dw = 1.5, dh = 2.35, z = TZ1;
+    const recess = add(ttMesh(new THREE.ExtrudeGeometry(archShape(THREE, dw + 0.06, dh + 0.03), { depth: 0.18, bevelEnabled: false, curveSegments: 18 }), 'charcoal', { lo: 0.4, hi: 0.9 }), 0, base, z - 0.15);
+    for (const s of [-1, 1]) {
+      const leaf = new THREE.Shape();
+      const r = dw / 2, hgt = dh - r;
+      if (s < 0) { leaf.moveTo(-r, 0); leaf.lineTo(-r, hgt); leaf.absarc(0, hgt, r, Math.PI, Math.PI / 2, true); leaf.lineTo(-0.02, 0); leaf.lineTo(-r, 0); }
+      else { leaf.moveTo(0.02, 0); leaf.lineTo(0.02, hgt + r); leaf.absarc(0, hgt, r, Math.PI / 2, 0, true); leaf.lineTo(r, 0); leaf.lineTo(0.02, 0); }
+      const d = add(ttMesh(new THREE.ExtrudeGeometry(leaf, { depth: 0.08, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2, curveSegments: 16 }), 'red', { lo: 0.05, hi: 0.7 }), 0, base + 0.02, z - 0.02);
+      for (const y of [0.45, 1.35]) add(ttMesh(RB(dw / 2 - 0.2, 0.07, 0.03, 0.02), 'red', { lo: 0.6, hi: 0.9 }), s * dw / 4, base + y, z + 0.1);
+      const ring = ttMesh(new THREE.TorusGeometry(0.11, 0.028, 8, 20), 'yellow'); ring.position.set(s * 0.17, base + 1.15, z + 0.13); g.add(ring);
     }
-    for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) box(THREE, 0.24, 0.3, 0.2, m.brickRed, sx * (r + 0.13), 0.78 + k * 0.33, z + 0.03, g);
+    const frame = archFrame(THREE, dw, dh, 0.26, 'sky'); frame.position.set(0, base, z + 0.02); g.add(frame);
+    // 계단 (둥근 돌)
+    add(ttMesh(RB(2.4, 0.26, 0.7, 0.1), 'steel', { lo: 0, hi: 0.45 }), 0, 0.27, z + 0.45);
+    add(ttMesh(RB(2.9, 0.22, 0.7, 0.1), 'steel', { lo: 0, hi: 0.45 }), 0, 0.11, z + 0.95);
+    // 문 양쪽 벽등
+    for (const s of [-1, 1]) {
+      const l = new THREE.Group(); l.position.set(s * 1.25, base + 2.2, z + 0.18); g.add(l);
+      add(ttMesh(RB(0.07, 0.07, 0.3, 0.03), 'tan'), 0, 0.28, -0.08, l);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), new THREE.MeshStandardMaterial({ color: '#fff1c4', emissive: '#ffc35a', emissiveIntensity: 1.2 })), 0, 0.05, 0.05, l);
+      const cap = ttMesh(new THREE.SphereGeometry(0.19, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'red'); cap.scale.y = 0.6; cap.position.set(0, 0.17, 0.05); l.add(cap);
+      const knob = ttMesh(new THREE.SphereGeometry(0.045, 8, 6), 'yellow'); knob.position.set(0, 0.29, 0.05); l.add(knob);
+    }
     // 겨울 화환
-    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 8, 20), new THREE.MeshStandardMaterial({ color: '#2f6b3c', roughness: 0.9 }));
-    wreath.position.set(0, 2.25, z + 0.1); wreath.userData.seasons = ['winter']; g.add(wreath);
-    const bow = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: '#d42a35' })); bow.position.set(0, 2.0, z + 0.16); bow.userData.seasons = ['winter']; g.add(bow);
-    // 계단
-    box(THREE, 2.2, 0.16, 0.6, m.stone, 0, 0.38, TZ1 + 0.4, g);
-    box(THREE, 2.6, 0.16, 0.6, m.stone, 0, 0.22, TZ1 + 0.85, g);
-    box(THREE, 3.0, 0.14, 0.6, m.stone, 0, 0.07, TZ1 + 1.3, g);
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.08, 10, 22), new THREE.MeshStandardMaterial({ color: '#3b8a4a', roughness: 0.9 }));
+    wreath.position.set(0, base + 2.75, z + 0.16); wreath.userData.seasons = ['winter']; g.add(wreath);
   }
-  // 랜턴
-  {
-    const l = new THREE.Group(); l.position.set(1.05, 2.3, TZ1 + 0.25); g.add(l);
-    box(THREE, 0.06, 0.06, 0.3, m.metal, 0, 0.3, -0.1, l);
-    box(THREE, 0.22, 0.32, 0.22, m.lamp, 0, 0, 0.02, l, false);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 4), m.metal); cap.position.y = 0.24; cap.rotation.y = Math.PI / 4; l.add(cap);
-    const pl = new THREE.PointLight('#ffb35a', 6, 7, 1.6); pl.position.set(0, 0, 0.3); l.add(pl);
-    l.add(glowSprite(THREE, '#ffbe6b', 1.6, 0.6));
-  }
-  // 본당 앞 오른쪽 창 + 꽃상자
-  { const w = archWindow(THREE, 1.1, 1.5); w.position.set(2.6, 1.05, NZ1 + 0.01); g.add(w); const fb = flowerBox(THREE, 1.4); fb.position.set(2.6, 0.78, NZ1 + 0.2); g.add(fb); }
-  // 오른쪽 옆 창 3개
-  for (const z of [1.6, -1.2, -4.0]) { const w = archWindow(THREE, 1.0, 1.7); w.position.set(NW + 0.01, 1.1, z); w.rotation.y = Math.PI / 2; g.add(w); }
-  // 뒤 둥근 창
-  { const rw = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), m.glass); rw.position.set(0, 4.6, NZ0 - 0.02); rw.rotation.y = Math.PI; g.add(rw); }
+  // 창문 + 꽃상자
+  { const w = archWindow(THREE, 1.1, 1.5); w.position.set(2.6, base + 1.0, NZ1 + 0.06); g.add(w); const fb = flowerBox(THREE, 1.4); fb.position.set(2.6, base + 0.78, NZ1 + 0.25); g.add(fb); }
+  { const w = archWindow(THREE, 1.1, 1.5); w.position.set(-2.6, base + 1.0, NZ1 + 0.06); g.add(w); const fb = flowerBox(THREE, 1.4); fb.position.set(-2.6, base + 0.78, NZ1 + 0.25); g.add(fb); }
+  for (const z of [0.9, -2.0, -4.6]) { const w = archWindow(THREE, 1.0, 1.75); w.position.set(NW + 0.06, base + 1.0, z); w.rotation.y = Math.PI / 2; g.add(w); }
   // 굴뚝 + 연기
-  const smoke = [];
   {
-    box(THREE, 0.9, 2.2, 0.9, new THREE.MeshStandardMaterial({ color: '#b46a4c', roughness: 0.95 }), 2.0, 5.6, -2.6, g);
-    box(THREE, 1.05, 0.2, 1.05, m.brickRed, 2.0, 6.75, -2.6, g);
-    const sm = new THREE.SpriteMaterial({ map: glowTexture(THREE), color: '#e6ebf5', transparent: true, opacity: 0.5, depthWrite: false });
+    add(ttMesh(RB(0.9, 2.0, 0.9, 0.14), 'steel', { lo: 0, hi: 0.5 }), 2.0, base + NH + 2.0, -3.4);
+    add(ttMesh(RB(1.1, 0.26, 1.1, 0.1), 'grey', { lo: 0, hi: 0.4 }), 2.0, base + NH + 3.05, -3.4);
+    const sm = new THREE.SpriteMaterial({ map: glowTexture(THREE), color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false });
+    const smoke = [];
     for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(sm.clone()); s.userData.k = i / 7; g.add(s); smoke.push(s); }
     updates.push((t) => {
       for (const s of smoke) {
         const k = (t * 0.18 + s.userData.k) % 1;
-        s.position.set(2.0 + Math.sin(k * 5 + s.userData.k * 9) * 0.25 + k * 0.8, 6.9 + k * 3.2, -2.6 - k * 0.3);
+        s.position.set(2.0 + Math.sin(k * 5 + s.userData.k * 9) * 0.25 + k * 0.8, base + NH + 3.2 + k * 3.2, -3.4 - k * 0.3);
         s.scale.setScalar(0.5 + k * 1.6); s.material.opacity = 0.55 * (1 - k);
       }
     });
   }
-  // 우체통, 나무통, 벤치, 작은 게시판
+  // 앞마당: 우체통, 벤치, 화분, 작은 게시판
   {
-    const mb = new THREE.Group(); mb.position.set(-3.4, 0, 6.6); g.add(mb);
-    box(THREE, 0.12, 1.0, 0.12, m.timber, 0, 0.5, 0, mb);
-    box(THREE, 0.55, 0.42, 0.42, new THREE.MeshStandardMaterial({ color: '#c28a52', roughness: 0.8 }), 0, 1.15, 0, mb);
-    const rf = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 3, 1, false), m.darkWood); rf.rotation.set(0, 0, Math.PI / 2); rf.position.set(0, 1.42, 0); rf.scale.set(1, 1, 0.8); mb.add(rf);
-    box(THREE, 0.3, 0.05, 0.02, m.darkWood, 0, 1.2, 0.22, mb);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.95, 14), new THREE.MeshStandardMaterial({ map: textures(THREE).wood, color: '#a8703e', roughness: 0.85 }));
-    barrel.position.set(-6.1, 0.78, 2.9); barrel.castShadow = true; g.add(barrel);
-    for (const y of [0.48, 1.08]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.025, 6, 20), m.metal); band.rotation.x = Math.PI / 2; band.position.set(-6.1, y, 2.9); g.add(band); }
-    const bench = new THREE.Group(); bench.position.set(5.0, 0.3, 1.0); bench.rotation.y = -Math.PI / 2; g.add(bench);
-    box(THREE, 1.6, 0.1, 0.45, m.timber, 0, 0.45, 0, bench);
-    box(THREE, 1.6, 0.35, 0.08, m.timber, 0, 0.75, -0.2, bench);
-    for (const sx of [-0.65, 0.65]) box(THREE, 0.1, 0.45, 0.4, m.darkWood, sx, 0.22, 0, bench);
-    const nb = new THREE.Group(); nb.position.set(2.4, 0, 6.6); nb.rotation.y = -0.2; g.add(nb);
-    box(THREE, 0.1, 1.2, 0.1, m.timber, 0, 0.6, 0, nb);
-    box(THREE, 0.9, 0.7, 0.08, m.timber, 0, 1.45, 0, nb);
-    box(THREE, 0.75, 0.55, 0.02, new THREE.MeshStandardMaterial({ color: '#f5ecd8' }), 0, 1.45, 0.05, nb, false);
-    const roofb = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.25, 3), m.darkWood); roofb.rotation.z = Math.PI / 2; roofb.rotation.y = Math.PI / 2; roofb.position.set(0, 1.95, 0); roofb.scale.set(0.45, 1, 1); nb.add(roofb);
+    const mb = model('tt/house/mailbox', { s: 0.9, x: -3.3, z: 6.4, ry: 0.4 }); g.add(mb); circles.push({ x: -3.3, z: 6.4, r: 0.3 });
+    const bench = model('tt/park/bench', { s: 0.85, x: 5.0, z: 1.2, ry: -Math.PI / 2 }); g.add(bench); circles.push({ x: 5.0, z: 1.2, r: 0.8 });
+    const nb = signBoard('이번 주도 환영해요!', { w: 1.5, h: 0.6, y: 1.3 }); nb.position.set(2.9, 0, 6.6); nb.rotation.y = -0.25; g.add(nb); circles.push({ x: 2.9, z: 6.6, r: 0.25 });
+    for (const [x, z] of [[-1.9, 5.7], [1.9, 5.7]]) { const p = model('tt/park/bush', { s: 0.8, x, z, fol: true }); g.add(p); }
   }
-  // 돌길
-  {
-    const r = rand(5);
-    for (let i = 0; i < 9; i++) {
-      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.32 + r() * 0.12, 0.36 + r() * 0.12, 0.08, 9), m.stone);
-      s.position.set((r() - 0.5) * 0.9 + (i % 2 ? 0.35 : -0.35), 0.04, 7.3 + i * 0.75); s.receiveShadow = true; g.add(s);
-    }
-  }
-  // 계절 꾸미기: 가을 호박·낙엽, 봄·여름 꽃밭
+  // 계절 꾸미기: 가을 호박, 봄·여름 꽃
   {
     const au = new THREE.Group(); au.userData.seasons = ['autumn']; g.add(au);
-    for (const [x, z, s] of [[-1.8, 6.4, 1], [-2.3, 6.0, 0.75], [1.9, 6.1, 0.85]]) {
-      const p = new THREE.Mesh(new THREE.SphereGeometry(0.3 * s, 12, 8), new THREE.MeshStandardMaterial({ color: '#e07b24', roughness: 0.7 })); p.scale.y = 0.75; p.position.set(x, 0.22 * s + 0.02, z); p.castShadow = true; au.add(p);
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.12, 5), M.leaf); st.position.set(x, 0.45 * s, z); au.add(st);
-    }
+    for (const [x, z, s] of [[-1.8, 6.6, 1], [-2.4, 6.1, 0.75], [1.9, 6.4, 0.85]]) { const p = ttMesh(new THREE.SphereGeometry(0.3 * s, 14, 10), 'orange'); p.scale.y = 0.75; p.position.set(x, 0.22 * s + 0.02, z); au.add(p); }
     const sp = new THREE.Group(); sp.userData.seasons = ['spring', 'summer']; g.add(sp);
-    const r = rand(8), cols = ['#ffd54f', '#f48fb1', '#ffffff', '#ffb74d'];
-    for (let i = 0; i < 26; i++) {
-      const x = (r() < 0.5 ? -1 : 1) * (2 + r() * 3.6), z = 6.2 + r() * 1.4;
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), new THREE.MeshStandardMaterial({ color: cols[i % 4] })); b.position.set(x, 0.12, z); sp.add(b);
-      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), M.leaf); lf.scale.y = 0.4; lf.position.set(x, 0.04, z); sp.add(lf);
+    const r = rand(8);
+    for (let i = 0; i < 12; i++) { const f = model(i % 2 ? 'tt/park/flower_A' : 'tt/park/flower_B', { s: 1.5, x: (r() < 0.5 ? -1 : 1) * (2.4 + r() * 3), z: 6.3 + r() * 1.2, ry: r() * 6 }); sp.add(f); }
+  }
+  g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; } });
+  return { group: g, update: (t) => updates.forEach((f) => f(t)), door: [0, TZ1 + 1.9], footprint: { minX: -6.2, maxX: 4.0, minZ: -6.8, maxZ: TZ1 + 0.4 }, circles };
+}
+
+// 둥근 기와 지붕 (줄줄이 겹친 둥근 판). 용마루는 z 방향
+function scallopRoof(THREE, parent, hw, ey, ry, z0, z1, { over = 0.5 } = {}) {
+  const run = hw + over, rise = (ry - ey) * (run / hw), len = Math.hypot(run, rise), ang = Math.atan2(rise, run);
+  const L = z1 - z0 + over * 2, rows = Math.max(3, Math.round(len / 0.62));
+  for (const s of [-1, 1]) {
+    const slope = new THREE.Group(); slope.position.set(0, ry + 0.05, (z0 + z1) / 2); slope.rotation.z = -s * ang; parent.add(slope);
+    for (let i = 0; i < rows; i++) {
+      const d = (i + 0.5) / rows * len;
+      const r = ttMesh(new RoundedBoxGeometry(len / rows + 0.28, 0.24, L, 2, 0.1), i % 2 ? 'orange' : 'red', { lo: 0.05, hi: 0.55 });
+      r.position.set(s * d, 0.05 - i * 0.025, 0); slope.add(r);
     }
   }
-  g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
-  return { group: g, update: (t) => updates.forEach((f) => f(t)), door: [0, TZ1 + 1.9], footprint: { minX: -6.6, maxX: 5.6, minZ: -7, maxZ: TZ1 + 0.6 } };
+  const ridge = ttMesh(new THREE.CylinderGeometry(0.2, 0.2, L + 0.1, 12), 'red'); ridge.rotation.x = Math.PI / 2; ridge.position.set(0, ry + 0.2, (z0 + z1) / 2); parent.add(ridge);
+}
+function gable(THREE, parent, hw, ey, ry, z, sw) {
+  const s = new THREE.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(0, ry - ey); s.lineTo(-hw, 0);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false });
+  const w = ttMesh(geo, sw, { lo: 0, hi: 0.4 }); w.position.set(0, ey, z - 0.15); parent.add(w); return w;
+}
+// 아치 문틀/창틀 (가운데 아래가 0,0)
+function archFrame(THREE, w, h, t, sw) {
+  const outer = archShape(THREE, w + t * 2, h + t), inner = archShape(THREE, w, h);
+  outer.holes.push(new THREE.Path(inner.getPoints(16).reverse()));
+  const m = ttMesh(new THREE.ExtrudeGeometry(outer, { depth: 0.14, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 18 }), sw, { lo: 0.05, hi: 0.5 });
+  return m;
 }
 
 let glowTex = null;

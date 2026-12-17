@@ -1,13 +1,33 @@
-// 내 집 안: 침대, 책상+책장(한 몸), 러그. 색 9가지 · 무늬 7가지 (무료로 바꾸기)
+// 내 집 안: KayKit 가구(무료) + 직접 고르는 색·무늬(이불·러그·벽지) + 벽에 거는 낙서 그림판 6개
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasTex, makeRoomShell, glowAt } from './church.js';
+import { model, ttMesh } from './assets.js';
+import { textCanvas, canvasTexture } from './signs.js';
 
 export const COLORS = [
   ['빨강', '#e5484d'], ['주황', '#f5923e'], ['노랑', '#f7c948'], ['연두', '#8bc34a'], ['민트', '#4fc1a6'],
   ['하늘', '#5bb8f0'], ['파랑', '#3f6fd8'], ['보라', '#9b6ad6'], ['분홍', '#f48fb1'],
 ];
 export const PATTERNS = ['민무늬', '줄무늬', '체크', '물방울', '별', '하트', '꽃'];
-export const FURNITURE = [['bed', '침대'], ['desk', '책상·책장'], ['rug', '러그']];
-export const DEFAULT_HOUSE = { bed: { c: 5, p: 4 }, desk: { c: 2, p: 0 }, rug: { c: 8, p: 3 } };
+export const FURNITURE = [['bed', '이불'], ['rug', '러그'], ['wall', '벽지']];
+export const DEFAULT_HOUSE = { bed: { c: 5, p: 4 }, rug: { c: 8, p: 3 }, wall: { c: 2, p: 1 } };
+
+// 집 안에 놓는 가구 (모두 무료). [key, 이름, 모델, 크기, 부딪힘 반지름]
+export const HOUSE_ITEMS = [
+  ['couch', '소파', 'kk/couch_pillows', 0.75, 0.9], ['armchair', '푹신 의자', 'kk/armchair_pillows', 0.75, 0.6], ['armchair_blue', '파란 의자', 'kk/armchair', 0.75, 0.6],
+  ['chair', '나무 의자', 'kk/chair_A', 0.85, 0.35], ['chair_c', '편한 의자', 'kk/chair_C', 0.85, 0.35], ['stool', '동그란 의자', 'kk/chair_stool', 0.8, 0.3],
+  ['table_low', '낮은 탁자', 'kk/table_low', 0.7, 0.8], ['table', '식탁', 'kk/table_medium', 0.75, 0.75], ['table_small', '작은 탁자', 'kk/table_small', 0.8, 0.4],
+  ['cabinet', '서랍장', 'kk/cabinet_medium_decorated', 0.8, 0.75], ['nightstand', '협탁', 'kk/cabinet_small_decorated', 0.8, 0.4], ['shelf', '책 선반', 'kk/shelf_B_large_decorated', 0.85, 0.7],
+  ['books', '책 꾸러미', 'kk/book_set', 0.9, 0.3], ['lamp', '스탠드', 'kk/lamp_standing', 0.8, 0.3], ['cactus', '선인장', 'kk/cactus_medium_A', 0.8, 0.35],
+  ['cactus_small', '작은 선인장', 'kk/cactus_small_B', 0.9, 0.25], ['frame', '사진 액자', 'kk/pictureframe_standing_A', 0.9, 0.2], ['pillow_a', '노란 방석', 'kk/pillow_A', 0.9, 0],
+  ['pillow_b', '파란 방석', 'kk/pillow_B', 0.9, 0], ['rug_oval', '동그란 깔개', 'kk/rug_oval_A', 0.7, 0], ['rug_stripe', '줄무늬 깔개', 'kk/rug_rectangle_stripes_B', 0.7, 0],
+  ['bed_big', '큰 침대', 'kk/bed_double_B', 0.75, 1.0], ['plant', '화분', 'tt/bath/plant', 1.0, 0.3], ['ducky', '고무 오리', 'tt/bath/ducky', 1.4, 0],
+  ['radio', '라디오', 'tt/picnic/radio', 0.7, 0.3], ['cushion_red', '빨간 쿠션', 'tt/picnic/pillow_large_red', 0.6, 0], ['cushion_green', '초록 쿠션', 'tt/picnic/pillow_large_green', 0.6, 0],
+  ['basket', '바구니', 'tt/picnic/picnic_basket_round', 0.7, 0.3], ['cake', '케이크', 'tt/baked/cake_birthday', 1.0, 0.3], ['fridge', '냉장고', 'tt/kitchen/fridge', 0.65, 0.5],
+  ['stove', '오븐', 'tt/kitchen/stove', 0.65, 0.5], ['boots', '장화', 'tt/house/boots', 0.6, 0], ['package', '선물 상자', 'tt/house/package', 0.6, 0.3],
+];
+export const HITEM = Object.fromEntries(HOUSE_ITEMS.map(([k, n, m, s, r]) => [k, { name: n, model: m, s, r }]));
+export const HOUSE_MODELS = [...new Set(HOUSE_ITEMS.map((i) => i[2]).concat(['kk/bed_single_A', 'kk/cabinet_small_decorated', 'kk/shelf_B_large_decorated', 'kk/table_medium', 'kk/chair_A', 'kk/lamp_standing', 'kk/cactus_small_A', 'kk/pictureframe_large_B', 'kk/book_set']))];
 
 function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -18,15 +38,14 @@ function star(x, cx, cy, r) { x.beginPath(); for (let i = 0; i < 10; i++) { cons
 function heart(x, cx, cy, r) { x.beginPath(); x.moveTo(cx, cy + r * 0.8); x.bezierCurveTo(cx - r * 1.4, cy - r * 0.2, cx - r * 0.6, cy - r * 1.2, cx, cy - r * 0.4); x.bezierCurveTo(cx + r * 0.6, cy - r * 1.2, cx + r * 1.4, cy - r * 0.2, cx, cy + r * 0.8); x.fill(); }
 function flower(x, cx, cy, r, center) { for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; x.beginPath(); x.arc(cx + Math.cos(a) * r * 0.6, cy + Math.sin(a) * r * 0.6, r * 0.45, 0, 7); x.fill(); } const f = x.fillStyle; x.fillStyle = center; x.beginPath(); x.arc(cx, cy, r * 0.35, 0, 7); x.fill(); x.fillStyle = f; }
 
-// 색 + 무늬 그림 (같은 조합은 다시 그리지 않아요)
 const cache = new Map();
-export function patternTex(THREE, ci, pi, rep = [2, 2]) {
-  const key = ci + ':' + pi + ':' + rep.join(',');
+export function patternTex(THREE, ci, pi, rep = [2, 2], soft = false) {
+  const key = ci + ':' + pi + ':' + rep.join(',') + soft;
   if (cache.has(key)) return cache.get(key);
-  const base = COLORS[ci][1];
+  const base = soft ? shade(COLORS[ci][1], 0.62) : COLORS[ci][1];
   const t = canvasTex(THREE, 256, 256, (x, w, h) => {
     x.fillStyle = base; x.fillRect(0, 0, w, h);
-    const light = ci === 2 ? shade(base, -0.25) : 'rgba(255,255,255,.75)';
+    const light = soft ? shade(COLORS[ci][1], 0.3) : ci === 2 ? shade(base, -0.25) : 'rgba(255,255,255,.75)';
     x.fillStyle = light; x.strokeStyle = light;
     switch (pi) {
       case 1: for (let i = 0; i < 8; i++) x.fillRect(0, i * 32, w, 12); break;
@@ -40,7 +59,6 @@ export function patternTex(THREE, ci, pi, rep = [2, 2]) {
   cache.set(key, t);
   return t;
 }
-// 상점 화면용 작은 그림 (CSS)
 export function patternCss(ci, pi) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'), base = COLORS[ci][1];
@@ -56,127 +74,141 @@ export function patternCss(ci, pi) {
 }
 
 export const ROOM = { minX: -6.5, maxX: 6.5, minZ: -5, maxZ: 5 };
+// 가구 놓는 칸: x -6..5, z -4..4 (한 칸 1)
+export const HGRID = { x0: -6, x1: 5, z0: -4, z1: 4 };
+export const DOODLE_SLOTS = 6;
+
 export function buildHouse(THREE) {
   const g = new THREE.Group();
   const colliders = { circles: [], boxes: [] };
-  const logTex = canvasTex(THREE, 256, 256, (x, w, h) => {
-    for (let i = 0; i < 8; i++) {
-      const y = i * 32, gr = x.createLinearGradient(0, y, 0, y + 32);
-      gr.addColorStop(0, '#c9935f'); gr.addColorStop(0.5, '#b47d4b'); gr.addColorStop(1, '#8c5a32');
-      x.fillStyle = gr; x.fillRect(0, y, w, 32);
-      x.fillStyle = 'rgba(70,40,20,.5)'; x.fillRect(0, y + 30, w, 2);
-    }
-  }, [1, 1]);
   const floorTex = canvasTex(THREE, 256, 256, (x, w, h) => {
-    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#d8b083' : '#cfa477'; x.fillRect(i * 32, 0, 32, h); x.fillStyle = 'rgba(90,55,25,.3)'; x.fillRect(i * 32, 0, 2, h); x.fillRect(i * 32, (i * 97) % h, 32, 2); }
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#e7c497' : '#ddb788'; x.fillRect(i * 32, 0, 32, h); x.fillStyle = 'rgba(120,75,35,.22)'; x.fillRect(i * 32, 0, 2, h); x.fillRect(i * 32, (i * 97) % h, 32, 2); }
   }, [4, 3]);
   const H = 4.2;
+  const wallMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   const shell = makeRoomShell(THREE, {
-    ...ROOM, height: H,
-    wallMat: new THREE.MeshStandardMaterial({ map: logTex, roughness: 0.9 }),
+    ...ROOM, height: H, wallMat,
     floorMat: new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 }),
-    trimMat: new THREE.MeshStandardMaterial({ color: '#6b4024', roughness: 0.85 }),
+    trimMat: new THREE.MeshStandardMaterial({ color: '#f5efe6', roughness: 0.85 }),
     doorZ: 0, doorW: 1.6, doorH: 2.6,
   });
   g.add(shell.group);
   const { back, left, right, front } = shell.walls;
-  const wood = new THREE.MeshStandardMaterial({ color: '#9a6234', roughness: 0.8 });
-  const darkWood = new THREE.MeshStandardMaterial({ color: '#5b3a22', roughness: 0.8 });
-  const white = new THREE.MeshStandardMaterial({ color: '#fbf7ef', roughness: 0.9 });
-  const box = (w, h, d, mat, x, y, z, p) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; (p || g).add(b); return b; };
-  // 문 (열린 모양) + 밖이 보이는 어두운 문틈
-  { const d = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.6), new THREE.MeshBasicMaterial({ color: '#1d2a4a' })); d.position.set(0, 1.3, -0.05); front.add(d); const dr = box(0.9, 2.3, 0.08, new THREE.MeshStandardMaterial({ color: '#8c3b24' }), 1.2, 1.15, 0.45, front); dr.rotation.y = 1.1; }
+  // 문: 문틀 + 닫힌 문 + 둥근 손잡이 (앞 벽, 방 안쪽에서 보이게)
+  {
+    const fr = ttMesh(new RoundedBoxGeometry(2.0, 2.85, 0.16, 2, 0.06), 'sky'); fr.position.set(0, 1.42, 0.02); front.add(fr);
+    const leaf = ttMesh(new RoundedBoxGeometry(1.55, 2.55, 0.12, 2, 0.05), 'teal', { lo: 0.05, hi: 0.6 }); leaf.position.set(0, 1.3, 0.1); front.add(leaf);
+    for (const y of [0.7, 1.75]) { const p = ttMesh(new RoundedBoxGeometry(1.1, 0.7, 0.05, 1, 0.03), 'teal', { lo: 0.4, hi: 0.8 }); p.position.set(0, y, 0.17); front.add(p); }
+    const knob = ttMesh(new THREE.SphereGeometry(0.08, 12, 10), 'yellow'); knob.position.set(0.55, 1.2, 0.2); front.add(knob);
+    const mat = model('tt/house/doormat', { s: 1.1, x: 0, z: ROOM.maxZ - 0.6 }); g.add(mat);
+  }
   // 창문 (뒤 벽 가운데) + 커튼
-  const winMat = new THREE.MeshStandardMaterial({ color: '#bfe0ff', emissive: '#8fbfff', emissiveIntensity: 0.6 });
   const win = new THREE.Group(); win.position.set(0, 2.3, 0.03); back.add(win);
-  box(1.8, 1.3, 0.02, winMat, 0, 0, 0, win);
-  for (const [w, h, x, y] of [[2.0, 0.12, 0, 0.7], [2.0, 0.12, 0, -0.7], [0.12, 1.5, -0.95, 0], [0.12, 1.5, 0.95, 0], [0.07, 1.3, 0, 0], [1.8, 0.07, 0, 0]]) box(w, h, 0.1, darkWood, x, y, 0.04, win);
-  box(2.2, 0.1, 0.3, darkWood, 0, -0.78, 0.12, win);
-  const curtain = new THREE.MeshStandardMaterial({ color: '#f6e3c4', roughness: 1 });
-  for (const sx of [-1, 1]) box(0.45, 1.6, 0.06, curtain, sx * 1.25, 0.05, 0.12, win);
-  // 벽 등
-  for (const [wall, x] of [[left, 0], [right, 0]]) {
-    const l = new THREE.Group(); l.position.set(x, 2.8, 0.1); wall.add(l);
-    box(0.12, 0.3, 0.12, darkWood, 0, 0, 0, l);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff1c8', emissive: '#ffc46b', emissiveIntensity: 1.6 })); b.position.set(0, 0.2, 0.18); l.add(b);
-    l.add(glowAt(THREE, [0, 0.2, 0.25], '#ffcf80', 1.4, 0.5));
+  {
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.3), new THREE.MeshStandardMaterial({ color: '#cfeaff', emissive: '#a8d8ff', emissiveIntensity: 0.55 })); glass.position.z = 0.02; win.add(glass);
+    const fr = (w, h, x, y) => { const m = ttMesh(new RoundedBoxGeometry(w, h, 0.12, 1, 0.04), 'white'); m.position.set(x, y, 0.06); win.add(m); };
+    for (const [w, h, x, y] of [[2.1, 0.16, 0, 0.72], [2.1, 0.16, 0, -0.72], [0.16, 1.6, -0.98, 0], [0.16, 1.6, 0.98, 0], [0.08, 1.3, 0, 0], [1.8, 0.08, 0, 0]]) fr(w, h, x, y);
+    const sill = ttMesh(new RoundedBoxGeometry(2.4, 0.12, 0.34, 2, 0.05), 'sky'); sill.position.set(0, -0.8, 0.15); win.add(sill);
+    const cur = new THREE.MeshStandardMaterial({ color: '#fff4e0', roughness: 1 });
+    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new RoundedBoxGeometry(0.5, 1.7, 0.08, 2, 0.04), cur); c.position.set(sx * 1.3, 0.05, 0.15); c.castShadow = true; win.add(c); }
+    const pot = model('tt/bath/plant', { s: 0.7, x: 0.6, y: -0.74, z: 0.18 }); win.add(pot);
   }
-  // 액자 (십자가 그림)
-  { const f = box(0.8, 1.0, 0.06, darkWood, -3.2, 2.6, 0.05, back); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.85), new THREE.MeshStandardMaterial({ map: canvasTex(THREE, 128, 160, (x, w, h) => { x.fillStyle = '#fff5dd'; x.fillRect(0, 0, w, h); x.fillStyle = '#c9935f'; x.fillRect(56, 30, 16, 100); x.fillRect(30, 58, 68, 16); }) })); p.position.set(-3.2, 2.6, 0.09); back.add(p); }
-  // 화분
-  { const p = new THREE.Group(); p.position.set(5.6, 0, 4.1); g.add(p); box(0.5, 0.5, 0.5, new THREE.MeshStandardMaterial({ color: '#c8693e' }), 0, 0.25, 0, p); for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshStandardMaterial({ color: '#4f9a45' })); l.scale.set(0.5, 1.3, 0.25); l.position.set(Math.cos(i) * 0.12, 0.8, Math.sin(i) * 0.12); l.rotation.set(Math.sin(i) * 0.5, i, 0); p.add(l); } colliders.circles.push({ x: 5.6, z: 4.1, r: 0.4 }); }
+  // 천장 등
+  { const l = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshStandardMaterial({ color: '#fff4d0', emissive: '#ffd27a', emissiveIntensity: 1.2 })); l.position.set(0, H - 0.4, 0); g.add(l); }
 
-  // ── 가구 ──
-  const fabric = { bed: new THREE.MeshStandardMaterial({ roughness: 0.95 }), desk: new THREE.MeshStandardMaterial({ roughness: 0.7 }), rug: new THREE.MeshStandardMaterial({ roughness: 1 }) };
-  const plain = { bed: new THREE.MeshStandardMaterial({ roughness: 0.95 }), desk: new THREE.MeshStandardMaterial({ roughness: 0.7 }) };
-  // 침대 (왼쪽 뒤)
+  // ── 기본 가구 (KayKit) ──
+  const quilt = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  const pillowMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   {
-    const b = new THREE.Group(); b.position.set(-4.3, 0, -2.6); g.add(b);
-    box(2.1, 0.45, 3.3, wood, 0, 0.3, 0, b);
-    box(2.3, 1.5, 0.2, wood, 0, 0.75, -1.7, b);
-    box(2.3, 0.85, 0.16, wood, 0, 0.45, 1.68, b);
-    const hb = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.2, 24, 1, false, -Math.PI / 2, Math.PI), wood); hb.rotation.x = Math.PI / 2; hb.position.set(0, 1.5, -1.7); hb.scale.set(1, 1, 0.5); hb.castShadow = true; b.add(hb);
-    box(1.95, 0.3, 3.1, white, 0, 0.66, 0, b);
-    const pil = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.9, 6, 12), plain.bed); pil.rotation.z = Math.PI / 2; pil.position.set(0, 0.95, -1.15); pil.scale.z = 0.6; pil.castShadow = true; b.add(pil);
-    const blanket = box(2.05, 0.14, 2.1, fabric.bed, 0, 0.86, 0.45, b);
-    box(0.06, 0.55, 2.1, fabric.bed, -1.02, 0.62, 0.45, b); box(0.06, 0.55, 2.1, fabric.bed, 1.02, 0.62, 0.45, b);
-    const fold = box(2.05, 0.1, 0.35, white, 0, 0.95, -0.55, b);
-    const teddy = new THREE.Group(); teddy.position.set(0.55, 1.0, -1.1); b.add(teddy);
-    const tm = new THREE.MeshStandardMaterial({ color: '#c08a5c' });
-    for (const [r, y] of [[0.2, 0.1], [0.15, 0.38]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), tm); s.position.y = y; teddy.add(s); }
-    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), tm); e.position.set(sx * 0.11, 0.5, 0); teddy.add(e); }
-    colliders.boxes.push({ minX: -5.4, maxX: -3.2, minZ: -4.4, maxZ: -0.8 });
+    const bed = model('kk/bed_single_A', { s: 0.95, x: -4.9, z: -3.0 }); g.add(bed);
+    // 이불(무늬) + 베개
+    const q = new THREE.Mesh(new RoundedBoxGeometry(1.62, 0.16, 1.9, 2, 0.07), quilt); q.position.set(-4.9, 0.86, -2.35); q.castShadow = true; q.receiveShadow = true; g.add(q);
+    for (const sx of [-1, 1]) { const side = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.45, 1.9, 1, 0.03), quilt); side.position.set(-4.9 + sx * 0.8, 0.68, -2.35); g.add(side); }
+    const pil = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.2, 0.5, 3, 0.09), pillowMat); pil.position.set(-4.9, 0.98, -3.9); pil.castShadow = true; g.add(pil);
+    const teddy = new THREE.Group(); teddy.position.set(-4.45, 1.02, -3.7); g.add(teddy);
+    const tm = new THREE.MeshStandardMaterial({ color: '#c99566', roughness: 0.95 });
+    for (const [r, y] of [[0.19, 0.1], [0.14, 0.36]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), tm); s.position.y = y; s.castShadow = true; teddy.add(s); }
+    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), tm); e.position.set(sx * 0.1, 0.48, 0); teddy.add(e); }
+    colliders.boxes.push({ minX: -5.75, maxX: -4.05, minZ: -4.5, maxZ: -1.5 });
+    g.add(model('kk/cabinet_small_decorated', { s: 0.75, x: -3.55, z: -4.45 }));
+    colliders.circles.push({ x: -3.55, z: -4.45, r: 0.45 });
+    // 책상 + 의자 + 책 선반 (오른쪽 뒤)
+    g.add(model('kk/table_medium', { s: 0.7, x: 4.3, z: -4.0 }));
+    g.add(model('kk/book_set', { s: 0.7, x: 4.8, y: 0.72, z: -4.25 }));
+    g.add(model('kk/chair_A', { s: 0.85, x: 4.3, z: -2.9, ry: Math.PI }));
+    const sh = model('kk/shelf_B_large_decorated', { s: 0.9, x: 4.3, y: 2.0, z: -4.75 }); g.add(sh);
+    colliders.boxes.push({ minX: 3.5, maxX: 5.1, minZ: -5, maxZ: -3.3 });
+    colliders.circles.push({ x: 4.3, z: -2.9, r: 0.35 });
+    g.add(model('kk/lamp_standing', { s: 0.8, x: 5.9, z: -4.3 }));
+    colliders.circles.push({ x: 5.9, z: -4.3, r: 0.3 });
+    g.add(model('kk/cactus_small_A', { s: 0.8, x: 2.9, z: -4.5 }));
   }
-  // 책상 + 책장 일체형 (오른쪽 뒤, 뒤 벽에 붙임)
+  // 러그 (가운데, 무늬)
+  const rugMat = new THREE.MeshStandardMaterial({ roughness: 1 });
   {
-    const d = new THREE.Group(); d.position.set(3.7, 0, -4.35); g.add(d);
-    const top = new THREE.MeshStandardMaterial({ color: '#e7c9a0', roughness: 0.7 });
-    box(3.2, 0.12, 1.1, top, 0, 1.15, 0.2, d);
-    box(0.12, 1.1, 1.0, fabric.desk, -1.5, 0.55, 0.2, d);
-    box(1.0, 1.1, 1.0, fabric.desk, 1.05, 0.55, 0.2, d);
-    for (const y of [0.3, 0.75]) { box(0.85, 0.36, 0.04, plain.desk, 1.05, y, 0.72, d); box(0.25, 0.05, 0.05, darkWood, 1.05, y + 0.05, 0.75, d); }
-    // 위쪽 책장
-    box(3.2, 2.3, 0.45, fabric.desk, 0, 2.35, -0.12, d);
-    box(3.0, 2.1, 0.05, new THREE.MeshStandardMaterial({ color: '#f4ead8' }), 0, 2.35, 0.11, d);
-    const cols = ['#e57373', '#64b5f6', '#81c784', '#ffd54f', '#ba68c8', '#ff8a65', '#4db6ac', '#90a4ae'];
-    for (let r = 0; r < 3; r++) {
-      box(3.0, 0.06, 0.4, plain.desk, 0, 1.55 + r * 0.7, 0.0, d);
-      if (r < 2) for (let k = 0; k < 11; k++) { if (r === 1 && k > 6) break; const bk = box(0.16 + (k % 3) * 0.03, 0.42 + (k % 2) * 0.08, 0.3, new THREE.MeshStandardMaterial({ color: cols[(k + r * 3) % 8] }), -1.35 + k * 0.24, 1.82 + r * 0.7, 0.05, d); if (k === 10) bk.rotation.z = 0.25; }
+    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.3, 48), rugMat); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.015, 0.5); rug.scale.y = 0.75; rug.receiveShadow = true; g.add(rug);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(2.25, 2.42, 48), new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 1 })); rim.rotation.x = -Math.PI / 2; rim.position.set(0, 0.016, 0.5); rim.scale.y = 0.75; g.add(rim);
+  }
+
+  // ── 낙서 그림판 6개 (왼쪽 벽 3, 오른쪽 벽 3) ──
+  const frames = [];
+  const emptyTex = canvasTexture(textCanvas('+ 그림 그리기', { w: 512, h: 300, bg: '#ffffff', fg: '#b9a58a', border: '#efe4d2', radius: 20, size: 54 }));
+  const slotPos = [[left, -2.6], [left, 0.2], [left, 3.0], [right, 2.6], [right, -0.2], [right, -3.0]];
+  slotPos.forEach(([wall, lx], i) => {
+    const f = new THREE.Group(); f.position.set(lx, 2.35, 0.06); wall.add(f);
+    const fr = model('kk/pictureframe_large_B', { s: 0.85 }); fr.rotation.x = 0; fr.position.set(0, -0.5, -0.05); f.add(fr);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.82), new THREE.MeshStandardMaterial({ map: emptyTex, roughness: 0.9 })); pic.position.set(0, 0.0, 0.08); f.add(pic);
+    f.userData.slot = i; pic.userData.slot = i;
+    frames.push({ group: f, pic, wall });
+  });
+  function setDoodles(list) {
+    frames.forEach((fr, i) => {
+      const d = list[i];
+      const m = fr.pic.material;
+      if (m.map && m.map !== emptyTex) m.map.dispose();
+      if (d && d.image) {
+        const img = new Image(); img.src = d.image;
+        const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; img.onload = () => { t.needsUpdate = true; };
+        m.map = t;
+      } else m.map = emptyTex;
+      m.needsUpdate = true;
+      fr.pic.userData.doodle = d || null;
+    });
+  }
+  // 그림판 위치 (방 좌표) — 가까이 가면 버튼
+  const frameSpots = slotPos.map(([wall, lx]) => wall === left ? [ROOM.minX + 0.9, -lx] : [ROOM.maxX - 0.9, lx]);
+
+  // ── 내가 놓은 가구 ──
+  const itemLayer = new THREE.Group(); g.add(itemLayer);
+  let itemCol = [];
+  function setItems(items) {
+    while (itemLayer.children.length) itemLayer.remove(itemLayer.children[0]);
+    itemCol = [];
+    for (const it of items || []) {
+      const info = HITEM[it.k]; if (!info) continue;
+      const o = model(info.model, { s: info.s, x: it.x + 0.5, z: it.z + 0.5, ry: (it.r || 0) * Math.PI / 2 });
+      o.userData.item = it; itemLayer.add(o);
+      if (info.r > 0) itemCol.push({ x: it.x + 0.5, z: it.z + 0.5, r: info.r });
     }
-    // 작은 지구본·화분 (책장 2층 오른쪽)
-    const gl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshStandardMaterial({ color: '#5bb8f0' })); gl.position.set(1.1, 2.6, 0.05); d.add(gl);
-    // 책상 위: 스탠드, 성경, 연필꽂이
-    const lamp = new THREE.Group(); lamp.position.set(-1.1, 1.21, 0.3); d.add(lamp);
-    box(0.3, 0.05, 0.3, darkWood, 0, 0, 0, lamp); box(0.04, 0.55, 0.04, darkWood, 0, 0.28, 0, lamp);
-    const sh = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.22, 12, 1, true), new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffcc77', emissiveIntensity: 0.8, side: THREE.DoubleSide })); sh.position.y = 0.6; lamp.add(sh);
-    box(0.4, 0.07, 0.3, new THREE.MeshStandardMaterial({ color: '#6b2f22' }), 0.1, 1.25, 0.35, d);
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.2, 10), new THREE.MeshStandardMaterial({ color: '#ffb74d' })); cup.position.set(0.55, 1.31, 0.2); d.add(cup);
-    // 의자
-    const ch = new THREE.Group(); ch.position.set(3.4, 0, -2.9); g.add(ch);
-    box(0.65, 0.08, 0.6, wood, 0, 0.62, 0, ch); box(0.65, 0.7, 0.07, wood, 0, 1.0, 0.3, ch);
-    for (const [x, z] of [[-0.28, -0.25], [0.28, -0.25], [-0.28, 0.25], [0.28, 0.25]]) box(0.07, 0.62, 0.07, wood, x, 0.31, z, ch);
-    colliders.boxes.push({ minX: 2.0, maxX: 5.4, minZ: -5, maxZ: -3.4 });
-    colliders.circles.push({ x: 3.4, z: -2.9, r: 0.4 });
   }
-  // 러그 (가운데)
-  {
-    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.4, 48), fabric.rug); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.015, 0.6); rug.scale.y = 0.75; rug.receiveShadow = true; g.add(rug);
-    const rim = new THREE.Mesh(new THREE.RingGeometry(2.35, 2.5, 48), new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 1 })); rim.rotation.x = -Math.PI / 2; rim.position.set(0, 0.016, 0.6); rim.scale.y = 0.75; g.add(rim);
-  }
+  const baseCol = { circles: colliders.circles.slice(), boxes: colliders.boxes };
+  const col = { get circles() { return baseCol.circles.concat(itemCol); }, boxes: baseCol.boxes };
+
   function setDeco(deco) {
     const d = { ...DEFAULT_HOUSE, ...(deco || {}) };
-    for (const k of ['bed', 'desk', 'rug']) {
-      const { c = 0, p = 0 } = d[k] || {};
-      const tex = patternTex(THREE, c, p, k === 'rug' ? [3, 3] : k === 'bed' ? [2, 2] : [1.5, 1.5]);
-      fabric[k].map = tex; fabric[k].color.set('#ffffff'); fabric[k].needsUpdate = true;
-      if (plain[k]) { plain[k].color.set(COLORS[c][1]).lerp(new THREE.Color('#ffffff'), k === 'bed' ? 0.75 : 0.35); }
-    }
+    const b = d.bed || DEFAULT_HOUSE.bed, r = d.rug || DEFAULT_HOUSE.rug, w = d.wall || DEFAULT_HOUSE.wall;
+    quilt.map = patternTex(THREE, b.c, b.p, [1.2, 1.2]); quilt.needsUpdate = true;
+    pillowMat.color.set(COLORS[b.c][1]).lerp(new THREE.Color('#ffffff'), 0.75);
+    rugMat.map = patternTex(THREE, r.c, r.p, [3, 3]); rugMat.needsUpdate = true;
+    const wt = patternTex(THREE, w.c, w.p, [1, 1], true).clone(); wt.needsUpdate = true; wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(1, 1);
+    wallMat.map = wt; wallMat.needsUpdate = true;
+    setItems(d.items);
   }
   setDeco(DEFAULT_HOUSE);
   return {
-    group: g, updateWalls: shell.updateWalls, colliders, setDeco,
+    group: g, updateWalls: shell.updateWalls, colliders: col, setDeco, setItems, setDoodles, frames, frameSpots, itemLayer,
     bounds: { minX: ROOM.minX + 0.45, maxX: ROOM.maxX - 0.45, minZ: ROOM.minZ + 0.45, maxZ: ROOM.maxZ - 0.5 },
-    spots: { spawn: [0, ROOM.maxZ - 1.3], exit: [0, ROOM.maxZ - 0.7], bed: [-4.3, -0.4], desk: [3.4, -2.2] },
+    spots: { spawn: [0, ROOM.maxZ - 1.3], exit: [0, ROOM.maxZ - 0.7] },
     update: () => {},
   };
 }

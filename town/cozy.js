@@ -20,7 +20,7 @@ export function softenGeometry(THREE, root) {
 const done = new WeakSet();
 const hsl = { h: 0, s: 0, l: 0 };
 export function cozyMaterial(THREE, m) {
-  if (!m || done.has(m) || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return m;
+  if (!m || done.has(m) || (m.userData && m.userData.tt) || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return m;
   done.add(m);
   const glowing = m.emissiveIntensity > 0.5 && m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.3;
   if (!glowing) {
