@@ -1,0 +1,73 @@
+# 안드로이드 APK 만들기 → Releases(android-latest)에 올려요
+name: Android APK
+on:
+  push:
+    branches: [main]
+    paths: ['app-android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Capacitor 안드로이드 프로젝트 만들기
+        working-directory: app-android
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#2563c9' --iconBackgroundColorDark '#2563c9' --splashBackgroundColor '#0d1b3c' --splashBackgroundColorDark '#0d1b3c'
+          npx cap sync android
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+      - name: 서명 키 준비
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+            echo "KEY_NOTE=고정 서명 키" >> "$GITHUB_ENV"
+          else
+            P=$(openssl rand -hex 16)
+            echo "::add-mask::$P"
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/release.jks" -alias sunday -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$P" -keypass "$P" -dname "CN=Sunday School, O=Church, C=KR"
+            echo "KS_PASS=$P" >> "$GITHUB_ENV"
+            echo "KEY_NOTE=임시 서명 키 (업데이트 때 예전 앱을 지우고 설치해야 할 수 있어요)" >> "$GITHUB_ENV"
+          fi
+      - name: APK 빌드
+        working-directory: app-android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.jks" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias=sunday \
+            -Pandroid.injected.signing.key.password="$KS_PASS"
+          ls -la app/build/outputs/apk/release/
+          cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/sunday-school.apk"
+      - name: Releases에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --title "주일학교 안드로이드 앱" --notes "휴대폰에서 sunday-school.apk 를 눌러 내려받고 설치하세요."
+          gh release upload android-latest "$RUNNER_TEMP/sunday-school.apk" --clobber
+          gh release edit android-latest --notes "휴대폰에서 아래 sunday-school.apk 를 눌러 내려받고 설치하세요. (버전 1.${{ github.run_number }}, ${KEY_NOTE})"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sunday-school-apk
+          path: ${{ runner.temp }}/sunday-school.apk

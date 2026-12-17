@@ -1,0 +1,15 @@
+{
+  "appId": "kr.sundayschool.app",
+  "appName": "주일학교",
+  "webDir": "www",
+  "appendUserAgent": "SundaySchoolApp",
+  "backgroundColor": "#0d1b3c",
+  "server": {
+    "url": "https://sunday-school-app-henna.vercel.app",
+    "androidScheme": "https",
+    "errorPath": "error.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

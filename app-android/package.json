@@ -1,0 +1,14 @@
+{
+  "name": "sunday-school-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "주일학교 앱 안드로이드 포장 (Capacitor). 실제 화면은 Vercel 주소를 불러와요.",
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.2.0"
+  }
+}
