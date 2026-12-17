@@ -389,8 +389,45 @@ export function buildChurchHall(THREE) {
   // 문 (안쪽에서 보이는 빨간 문 두 짝, 열린 모양)
   {
     const d = new THREE.Mesh(new THREE.ShapeGeometry(archShape(THREE, 3, 3.6), 12), new THREE.MeshStandardMaterial({ color: '#3b2a1a' })); d.position.z = -0.05; front.add(d);
-    for (const sx of [-1, 1]) { const dd = box(THREE, 1.45, 3.0, 0.1, m.door, sx * 1.9, 1.5, 0.5, front); dd.rotation.y = sx * 1.2; }
-    const mat = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2), new THREE.MeshStandardMaterial({ color: '#8e2f35', roughness: 1 })); mat.rotation.x = -Math.PI / 2; mat.position.set(0, 0.01, HALL.maxZ - 1.3); scene.add(mat);
+    // 아치 문틀 (바깥처럼 하늘색) + 가운데 이맛돌
+    const fr = archFrame(THREE, 3, 3.6, 0.34, 'sky'); fr.position.set(0, 0, 0.02); front.add(fr);
+    const key = ttMesh(new RoundedBoxGeometry(0.5, 0.6, 0.3, 2, 0.08), 'white'); key.position.set(0, 3.85, 0.12); front.add(key);
+    // 열린 문 두 짝: 둥근 윗부분 + 판넬 + 금색 고리 + 쇠 경첩
+    const leafShape = (sx) => { const sh = new THREE.Shape(), w = 1.45, h = 2.75; sh.moveTo(0, 0); sh.lineTo(sx * w, 0); sh.lineTo(sx * w, h); sh.quadraticCurveTo(sx * w, h + 0.75, 0, h + 0.85); sh.lineTo(0, 0); return sh; };
+    const panelMat = new THREE.MeshStandardMaterial({ color: '#8a1f25', roughness: 0.65 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: '#3a2e2a', metalness: 0.5, roughness: 0.5 });
+    for (const sx of [-1, 1]) {
+      const hinge = new THREE.Group(); hinge.position.set(sx * 1.5, 0, 0.12); hinge.rotation.y = sx * 1.25; front.add(hinge);
+      const leaf = new THREE.Mesh(new THREE.ExtrudeGeometry(leafShape(-sx), { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 12 }), m.door);
+      leaf.castShadow = true; hinge.add(leaf);
+      for (const [py, ph] of [[0.35, 0.95], [1.5, 1.05]]) { const pn = new THREE.Mesh(new RoundedBoxGeometry(1.0, ph, 0.05, 2, 0.04), panelMat); pn.position.set(-sx * 0.72, py + ph / 2, 0.13); hinge.add(pn); }
+      for (const py of [0.55, 2.4]) { const st = new THREE.Mesh(new RoundedBoxGeometry(0.75, 0.09, 0.04, 2, 0.02), ironMat); st.position.set(-sx * 0.3, py, 0.15); hinge.add(st); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 18), m.gold); ring.position.set(-sx * 1.2, 1.45, 0.2); hinge.add(ring);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), m.gold); knob.position.set(-sx * 1.2, 1.57, 0.18); hinge.add(knob);
+    }
+    // 문 위 둥근 스테인드글라스
+    {
+      const tex = canvasTex(THREE, 256, 256, (c, w, h) => { stainedGlass(c, w, h, 'dove'); });
+      const rose = new THREE.Mesh(new THREE.CircleGeometry(0.75, 32), new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.8 }));
+      rose.position.set(0, 5.35, 0.05); front.add(rose);
+      const rr = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.09, 10, 36), new THREE.MeshStandardMaterial({ color: '#f4efe6', roughness: 0.6 })); rr.position.set(0, 5.35, 0.08); front.add(rr);
+      front.add(glowAt(THREE, [0, 5.35, 0.3], '#ffe6a8', 2.4, 0.25));
+    }
+    // 양옆 벽등 + 화분
+    for (const sx of [-1, 1]) {
+      const l = new THREE.Group(); l.position.set(sx * 2.45, 2.7, 0.2); front.add(l);
+      l.add(ttMesh(new RoundedBoxGeometry(0.07, 0.07, 0.3, 2, 0.03), 'tan')).position.set(0, 0.25, -0.08);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), new THREE.MeshStandardMaterial({ color: '#fff1c4', emissive: '#ffc35a', emissiveIntensity: 1.2 })); bulb.position.set(0, 0.05, 0.05); l.add(bulb);
+      const cap = ttMesh(new THREE.SphereGeometry(0.19, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'red'); cap.scale.y = 0.6; cap.position.set(0, 0.17, 0.05); l.add(cap);
+      l.add(glowAt(THREE, [0, 0.05, 0.2], '#ffd98a', 1.4, 0.4));
+      const pot = new THREE.Group(); pot.position.set(sx * 2.6, 0, HALL.maxZ - 0.55); scene.add(pot);
+      const pp = ttMesh(new THREE.CylinderGeometry(0.32, 0.24, 0.55, 14), 'orange', { lo: 0.1, hi: 0.6 }); pp.position.y = 0.27; pot.add(pp);
+      for (let i = 0; i < 6; i++) { const lf = ttMesh(new THREE.SphereGeometry(0.22, 10, 8), i % 2 ? 'green' : 'deepgreen'); lf.position.set(Math.cos(i) * 0.15, 0.7 + (i % 3) * 0.12, Math.sin(i) * 0.15); pot.add(lf); }
+      colliders.circles.push({ x: sx * 2.6, z: HALL.maxZ - 0.55, r: 0.4 });
+    }
+    // 둥근 매트
+    const mat = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32, 0, Math.PI), new THREE.MeshStandardMaterial({ map: canvasTex(THREE, 256, 128, (x, w, h) => { x.fillStyle = '#8e2f35'; x.fillRect(0, 0, w, h); x.strokeStyle = '#f2c14e'; x.lineWidth = 8; x.beginPath(); x.arc(w / 2, 0, h * 0.82, 0, Math.PI); x.stroke(); x.fillStyle = '#f2c14e'; x.font = '40px Jua, sans-serif'; x.textAlign = 'center'; x.fillText('환영해요', w / 2, h * 0.45); }), roughness: 1 }));
+    mat.rotation.x = -Math.PI / 2; mat.rotation.z = Math.PI; mat.position.set(0, 0.012, HALL.maxZ - 0.05); scene.add(mat);
   }
   // 천장 서까래 (트러스)
   {
@@ -533,7 +570,7 @@ export function buildChurchHall(THREE) {
   // 말씀 책장 + 두루마리 받침 (무대 왼쪽 앞)
   const scrollSpot = [-10.5, STAGE_Z + 2.2];
   {
-    const bs = new THREE.Group(); bs.position.set(-12.2, 0, STAGE_Z + 1.2); bs.rotation.y = Math.PI / 2; scene.add(bs);
+    const bs = new THREE.Group(); bs.position.set(HALL.minX + 0.4, 0, STAGE_Z + 1.2); bs.rotation.y = Math.PI / 2; scene.add(bs); // 왼쪽 벽에 붙임
     const wm = new THREE.MeshStandardMaterial({ map: T.wood, color: '#b07a46' });
     box(THREE, 2.6, 2.4, 0.6, wm, 0, 1.2, 0, bs);
     const cols = ['#e57373', '#64b5f6', '#81c784', '#ffd54f', '#ba68c8', '#ff8a65', '#4db6ac'];
@@ -541,7 +578,7 @@ export function buildChurchHall(THREE) {
       box(THREE, 2.45, 0.06, 0.5, m.darkWood, 0, 0.3 + r * 0.75, 0.08, bs);
       for (let k = 0; k < 9; k++) { const b = box(THREE, 0.18 + (k % 3) * 0.04, 0.5 + (k % 2) * 0.1, 0.38, new THREE.MeshStandardMaterial({ color: cols[(k + r * 2) % 7] }), -1.05 + k * 0.26, 0.6 + r * 0.75, 0.12, bs); b.rotation.z = k === 6 ? 0.2 : 0; }
     }
-    colliders.boxes.push({ minX: -12.6, maxX: -11.8, minZ: STAGE_Z - 0.2, maxZ: STAGE_Z + 2.6 });
+    colliders.boxes.push({ minX: HALL.minX, maxX: HALL.minX + 0.8, minZ: STAGE_Z - 0.2, maxZ: STAGE_Z + 2.6 });
     const sc = new THREE.Group(); sc.position.set(scrollSpot[0] + 0.4, 0, scrollSpot[1] - 0.9); scene.add(sc);
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.25, 1.0, 10), wm); stand.position.y = 0.5; stand.castShadow = true; sc.add(stand);
     box(THREE, 1.0, 0.08, 0.7, m.darkWood, 0, 1.05, 0, sc).rotation.x = 0.3;

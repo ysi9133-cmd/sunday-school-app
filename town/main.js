@@ -1615,11 +1615,16 @@ function updateCamera(dt) {
   }
   editCamT = 0;
   if (S.mode === 'hedit') {
-    tmpT.set(-0.5, 0, 0.2); controls.target.lerp(tmpT, Math.min(1, dt * 4));
-    const k = Math.min(1.8, Math.max(1, 1.2 / camera.aspect));
-    camera.position.lerp(tmpV.set(-0.5, 11 * k, 8.5 * k), Math.min(1, dt * 4));
+    // 처음 1.2초만 위에서 보는 자리로 옮기고, 그 뒤엔 손가락으로 자유롭게 돌려요
+    if (heditT < 1.2) {
+      heditT += dt;
+      tmpT.set(-0.5, 0, 0.2); controls.target.lerp(tmpT, Math.min(1, dt * 4));
+      const k = Math.min(1.8, Math.max(1, 1.2 / camera.aspect));
+      camera.position.lerp(tmpV.set(-0.5, 11 * k, 8.5 * k), Math.min(1, dt * 4));
+    }
     return;
   }
+  heditT = 0;
   if (camFocus) {
     tmpT.set(p.x, 0.05, p.z);
     controls.target.lerp(tmpT, Math.min(1, dt * 5));
@@ -1635,15 +1640,18 @@ function updateCamera(dt) {
   { const ty = 1.1 + p.y * 0.7, dy = (ty - controls.target.y) * Math.min(1, dt * 4); controls.target.y += dy; camera.position.y += dy; }
   lastPos.copy(p);
 }
-let editCamT = 0;
+let editCamT = 0, heditT = 0;
 
 // 그림자는 양을 따라가요
 function updateShadow() {
   const p = S.mode === 'edit' ? controls.target : me.group.position;
   const R = room === 'church' ? hallR : room === 'house' ? houseR : null;
   const key = R ? R.key : moon, fl = R ? R.fill : fill;
-  key.position.set(p.x - 6, R ? 14 : 16, p.z + 5);
-  key.target.position.set(p.x, 0, p.z);
+  // 그림자 위치를 작은 칸에 맞춰서 움직일 때 그림자가 떨리지 않게
+  const sc = key.shadow.camera, st = (sc.right - sc.left) / key.shadow.mapSize.width * 2;
+  const sx = Math.round(p.x / st) * st, sz = Math.round(p.z / st) * st;
+  key.position.set(sx - 6, R ? 14 : 16, sz + 5);
+  key.target.position.set(sx, 0, sz);
   fl.position.copy(camera.position); fl.target.position.copy(controls.target);
 }
 
@@ -1654,10 +1662,26 @@ addEventListener('resize', () => {
 
 // ───────── 돌리기 ─────────
 const clock = new THREE.Timer();
+// 느린 폰에서는 화면 해상도를 조금 낮춰서 부드럽게 (몇 초 평균을 보고 바꿔요)
+let resK = renderer.getPixelRatio(), fpsAcc = 0, fpsN = 0;
+const resMin = Math.min(1, devicePixelRatio);
+function adaptRes(raw) {
+  if (raw <= 0 || raw > 0.5 || document.hidden) return;
+  fpsAcc += raw; fpsN++;
+  if (fpsAcc < 2) return;
+  const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+  let k = resK;
+  if (fps < 45 && resK > resMin) k = Math.max(resMin, resK - 0.25);
+  else if (fps > 58 && resK < Math.min(devicePixelRatio, low ? 1.5 : 2)) k = Math.min(Math.min(devicePixelRatio, low ? 1.5 : 2), resK + 0.25);
+  if (k !== resK) { resK = k; renderer.setPixelRatio(k); renderer.setSize(innerWidth, innerHeight); }
+}
 let promptTick = 0;
 function frame() {
   clock.update();
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.getElapsed();
+  const raw = clock.getDelta(), dt = Math.min(raw, 0.1), t = clock.getElapsed();
+  // 화면 돌리기 감속을 프레임 속도와 상관없이 똑같이 (버벅임 줄이기)
+  controls.dampingFactor = 1 - Math.pow(1 - 0.12, Math.min(dt, 0.05) * 60);
+  adaptRes(raw);
   moveSheep(dt);
   me.update(dt, t, speedNow);
   if (room === 'village') {
