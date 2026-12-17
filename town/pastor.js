@@ -4,7 +4,7 @@ export function createPastor(THREE, { name = '양승일 전도사' } = {}) {
   const group = new THREE.Group(); group.name = 'pastor';
   const root = new THREE.Group(); group.add(root);
   const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
-  const skin = std('#f6d3b6'), hair = std('#4a2f1f', { roughness: 0.7 }), shirt = std('#f6f1e6'), vest = std('#2f4f6a'), vest2 = std('#3f7a5a'),
+  const skin = std('#ffdcc2'), hair = std('#5a3826', { roughness: 0.75 }), shirt = std('#f6f1e6'), vest = std('#2f4f6a'), vest2 = std('#3f7a5a'),
     pants = std('#cdb48d'), shoe = std('#7a4a2a', { roughness: 0.6 }), frame = std('#4a2f1f', { roughness: 0.5 }), wood = std('#b07a46'), bible = std('#6b2f22'), gold = std('#e8b64a', { metalness: 0.7, roughness: 0.3 });
   const add = (p, m) => { m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
   const S = (r, ws = 18, hs = 14) => new THREE.SphereGeometry(r, ws, hs);
@@ -48,21 +48,24 @@ export function createPastor(THREE, { name = '양승일 전도사' } = {}) {
   bk.rotation.y = 0.2;
   // 머리
   const head = new THREE.Group(); head.position.y = 1.62; root.add(head);
-  const face = add(head, new THREE.Mesh(S(0.36, 28, 22), skin)); face.scale.set(1.05, 0.98, 0.95);
+  const face = add(head, new THREE.Mesh(S(0.36, 28, 22), skin)); face.scale.set(1.06, 0.97, 0.96); head.scale.setScalar(1.1);
   for (const sx of [-1, 1]) add(head, new THREE.Mesh(S(0.07), skin)).position.set(sx * 0.37, -0.02, 0);
   // 머리카락: 위를 덮는 반구 + 앞머리 + 삐침
   const hairCap = add(head, new THREE.Mesh(new THREE.SphereGeometry(0.385, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), hair)); hairCap.position.y = 0.03; hairCap.rotation.x = -0.18; hairCap.scale.set(1.06, 1, 1.02);
-  for (let i = 0; i < 7; i++) {
-    const a = -0.9 + i * 0.3, f = add(head, new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 6), hair));
-    f.position.set(Math.sin(a) * 0.3, 0.16, Math.cos(a) * 0.3); f.rotation.set(2.6, 0, -a * 0.6);
+  // 몽글몽글 앞머리 (동그란 덩어리 여러 개)
+  for (let i = 0; i < 6; i++) {
+    const a = -0.95 + i * 0.38, f = add(head, new THREE.Mesh(S(0.12, 16, 12), hair));
+    f.position.set(Math.sin(a) * 0.29, 0.2 - Math.abs(a) * 0.03, Math.cos(a) * 0.26); f.scale.set(1.15, 0.8, 0.85);
   }
+  for (let i = 0; i < 5; i++) { const a = 2.2 + i * 0.47, b = add(head, new THREE.Mesh(S(0.15, 16, 12), hair)); b.position.set(Math.sin(a) * 0.27, 0.1, Math.cos(a) * 0.27); }
   for (const sx of [-1, 1]) { const sd = add(head, new THREE.Mesh(S(0.13), hair)); sd.scale.set(0.6, 1.1, 0.9); sd.position.set(sx * 0.33, 0.05, -0.05); }
-  const tuft = add(head, new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 5), hair)); tuft.position.set(0.05, 0.42, -0.02); tuft.rotation.z = -0.6;
+  const tuft = add(head, new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.025, 8, 16, Math.PI * 1.2), hair)); tuft.position.set(0.03, 0.42, 0); tuft.rotation.set(0, Math.PI / 2, 0.3);
   // 얼굴 (눈, 코, 입, 볼, 안경)
   const dark = std('#2a1a12', { roughness: 0.4 });
   for (const sx of [-1, 1]) {
-    const e = add(head, new THREE.Mesh(S(0.055), dark)); e.position.set(sx * 0.13, 0.0, 0.32); e.scale.set(0.85, 1.1, 0.5);
-    const hl = new THREE.Mesh(S(0.016), std('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.5 })); hl.position.set(sx * 0.13 + 0.015, 0.025, 0.35); head.add(hl);
+    const e = add(head, new THREE.Mesh(S(0.066), dark)); e.position.set(sx * 0.13, -0.005, 0.318); e.scale.set(0.82, 1.15, 0.5);
+    const hl = new THREE.Mesh(S(0.02), std('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 })); hl.position.set(sx * 0.13 + 0.018, 0.028, 0.352); head.add(hl);
+    const hl2 = new THREE.Mesh(S(0.009), hl.material); hl2.position.set(sx * 0.13 - 0.016, -0.03, 0.352); head.add(hl2);
     const ring = add(head, new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 8, 28), frame)); ring.position.set(sx * 0.14, 0.0, 0.335);
     const cheek = new THREE.Mesh(S(0.05), std('#f2a1a1', { transparent: true, opacity: 0.6 })); cheek.position.set(sx * 0.21, -0.1, 0.29); cheek.scale.set(1, 0.6, 0.4); head.add(cheek);
     const brow = add(head, new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.07, 4, 6), hair)); brow.rotation.z = Math.PI / 2 + sx * 0.12; brow.position.set(sx * 0.13, 0.12, 0.33);

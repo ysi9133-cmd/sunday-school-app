@@ -10,6 +10,7 @@ import { buildHouse, COLORS, PATTERNS, FURNITURE, DEFAULT_HOUSE, patternCss } fr
 import { createPastor, freshGreeting, callName } from './pastor.js';
 import { SEASONS, PALETTE, SEASON_NAME, applySeasonVisibility, createFall } from './season.js';
 import { createPresence } from './presence.js';
+import { cozify } from './cozy.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -41,32 +42,33 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const SKY = '#0d1b3c';
+const SKY = '#e6f5ff';
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 26, 75);
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 220);
+scene.fog = new THREE.Fog(SKY, 55, 150);
+const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 300);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.enablePan = false;
 controls.minDistance = 3.5; controls.maxDistance = 22;
 controls.minPolarAngle = 0.35; controls.maxPolarAngle = 1.42;
 controls.rotateSpeed = 0.7;
 
-const hemi = new THREE.HemisphereLight('#7c93d6', '#1b2440', 1.0);
+const hemi = new THREE.HemisphereLight('#f2f8ff', '#7d9a5c', 1.35);
 scene.add(hemi);
-const moon = new THREE.DirectionalLight('#a9c0ff', 1.35);
+const moon = new THREE.DirectionalLight('#fff1d6', 2.5);
 moon.castShadow = true;
 moon.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
-Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 });
+Object.assign(moon.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 80 });
+moon.shadow.radius = 4;
 moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.03;
 scene.add(moon, moon.target);
 // 캐릭터가 밤에도 잘 보이게 카메라 쪽에서 은은한 빛
-const fill = new THREE.DirectionalLight('#dfe6ff', 0.6);
+const fill = new THREE.DirectionalLight('#fff6ea', 0.35);
 scene.add(fill, fill.target);
 
 const world = buildWorld(THREE, { low });
@@ -78,8 +80,8 @@ scene.add(fall.points);
 function interiorScene(color, shadowSize) {
   const sc = new THREE.Scene();
   sc.background = new THREE.Color(color);
-  const h = new THREE.HemisphereLight('#fff6e8', '#6b5038', 1.5); sc.add(h);
-  const d = new THREE.DirectionalLight('#fff1dc', 1.6);
+  const h = new THREE.HemisphereLight('#fff8ee', '#a8865e', 1.7); sc.add(h);
+  const d = new THREE.DirectionalLight('#fff1dc', 1.9);
   d.castShadow = true; d.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
   Object.assign(d.shadow.camera, { left: -shadowSize, right: shadowSize, top: shadowSize, bottom: -shadowSize, near: 1, far: 60 });
   d.shadow.bias = -0.0008; d.shadow.normalBias = 0.03;
@@ -87,16 +89,19 @@ function interiorScene(color, shadowSize) {
   const f = new THREE.DirectionalLight('#ffffff', 0.45); sc.add(f, f.target);
   return { scene: sc, key: d, fill: f };
 }
-const hallR = interiorScene('#1d2540', 14);
+const hallR = interiorScene('#f3e4cc', 14);
 const hall = buildChurchHall(THREE);
+cozify(THREE, hall.group);
 hallR.scene.add(hall.group);
 const pastor = createPastor(THREE);
+cozify(THREE, pastor.group, { soften: false });
 pastor.group.position.set(hall.spots.pastor[0], 0, hall.spots.pastor[1]);
 pastor.group.rotation.y = -0.35;
 hallR.scene.add(pastor.group);
 hall.colliders.circles.push({ x: hall.spots.pastor[0], z: hall.spots.pastor[1], r: 0.55 });
-const houseR = interiorScene('#1d2540', 9);
+const houseR = interiorScene('#f3e4cc', 9);
 const house = buildHouse(THREE);
+cozify(THREE, house.group);
 houseR.scene.add(house.group);
 let room = 'village';
 const curScene = () => room === 'church' ? hallR.scene : room === 'house' ? houseR.scene : scene;
@@ -157,7 +162,7 @@ function rebuildItems() {
   const stat = new THREE.Group();
   for (const it of list) {
     if (it.x == null) continue;
-    const p = makeProp(THREE, it.item);
+    const p = cozify(THREE, makeProp(THREE, it.item));
     const [x, z] = cellCenter(it.x, it.y);
     p.position.set(x, 0, z); p.rotation.y = (it.rot || 0) * Math.PI / 2;
     if (p.userData.update) { itemsLayer.add(p); liveItems.push(p); } else stat.add(p);
@@ -205,14 +210,14 @@ async function enterVillage(ownerId) {
   // 입구에서 시작
   room = 'village'; others.clear();
   placeAt(SPOTS.spawn[0], SPOTS.spawn[1], Math.PI);
-  if (r.bday) setTimeout(() => toast('🎂 오늘은 ' + ownerLabel(o) + '의 생일이에요! 방명록에 축하 한마디 남겨 주세요!', 5000), 600);
+  if (r.bday) setTimeout(() => toast('🎂 오늘은 ' + ownerLabel(o) + ' 생일! 방명록에 축하를 남겨요', 5000), 600);
 }
 
 // ───────── 계절 ─────────
 function applySeason(season) {
   const P = PALETTE[season] || PALETTE.winter;
   S.season = season;
-  scene.background.set(P.sky); scene.fog.color.set(P.sky);
+  scene.background.set(P.fogColor); scene.fog.color.set(P.fogColor);
   if (S.mode !== 'edit') { scene.fog.near = P.fog[0]; scene.fog.far = P.fog[1]; }
   hemi.color.set(P.hemi[0]); hemi.groundColor.set(P.hemi[1]); hemi.intensity = P.hemi[2];
   moon.color.set(P.key[0]); moon.intensity = P.key[1];
@@ -314,8 +319,8 @@ async function goRoom(next) {
   frame();
   $('fade').classList.remove('on');
   switching = false;
-  if (next === 'church') toast('교회에 온 걸 환영해요! 앞쪽에 전도사님이 계셔요 😊', 3200);
-  if (next === 'house') toast(isMine() ? '우리 집이에요! 오른쪽 🎨 버튼으로 방을 꾸며요.' : ownerLabel(S.viewOwner) + '의 집 구경 중이에요.', 3200);
+  if (next === 'church') toast('환영해요! 앞에 전도사님이 계셔요 😊', 3200);
+  if (next === 'house') toast(isMine() ? '우리 집이에요! 🎨 버튼으로 꾸며요' : ownerLabel(S.viewOwner) + '의 집 구경 중', 3200);
 }
 $('bOut').addEventListener('click', () => goRoom('village'));
 
@@ -487,7 +492,7 @@ function greetPastor() {
   talkLines = lines; talkI = 0; showTalk();
 }
 function showTalk() {
-  const box = $('talk'); box.hidden = false;
+  const box = $('talk'); box.hidden = false; $('prompt').style.visibility = 'hidden';
   const text = talkLines[talkI] || ''; const t = $('talkText');
   let n = 0; clearInterval(talkTimer);
   t.textContent = '';
@@ -495,7 +500,7 @@ function showTalk() {
   pastor.talk(Math.min(3, text.length * 0.05));
   box.querySelector('.tnext').textContent = talkI < talkLines.length - 1 ? '눌러서 계속 ▶' : '눌러서 닫기 ✕';
 }
-function closeTalk() { $('talk').hidden = true; clearInterval(talkTimer); }
+function closeTalk() { $('talk').hidden = true; $('prompt').style.visibility = ''; clearInterval(talkTimer); }
 $('talk').addEventListener('click', () => {
   const text = talkLines[talkI] || '';
   if ($('talkText').textContent.length < text.length) { clearInterval(talkTimer); $('talkText').textContent = text; return; }
@@ -517,9 +522,9 @@ async function attend() {
   stampAnim = 1;
   try {
     const r = await rpc('town_attend', { p_token: T });
-    if (r.teacher) { showFx('출석', '선생님은 연습이에요 😊'); toast('아이들은 주일에 도장을 찍으면 달란트 ' + (S.me.attend_talent || 3) + '개를 받아요.', 4000); }
-    else if (r.not_sunday) { toast('출석 도장은 주일에만 찍을 수 있어요. 주일에 만나요! 😊', 3500); pastor.say('주일에 만나자!'); pastor.wave(); }
-    else if (r.already) toast('오늘은 벌써 출석 도장을 찍었어요! (지금까지 ' + r.count + '번) 👍', 3500);
+    if (r.teacher) { showFx('출석', '선생님은 연습이에요 😊'); toast('주일 출석 도장 = 달란트 ' + (S.me.attend_talent || 3) + '개', 4000); }
+    else if (r.not_sunday) { toast('출석 도장은 주일에만 찍어요 😊', 3500); pastor.say('주일에 만나자!'); pastor.wave(); }
+    else if (r.already) toast('오늘 출석 완료! (모두 ' + r.count + '번) 👍', 3500);
     else {
       showFx('출석', '★ 달란트 +' + r.talent + '  ·  지금까지 ' + r.count + '번', 3200);
       me.emote('happy'); me.say('출석했어요! ✓'); pastor.wave(); pastor.say(callName(S.info.name) + ', 잘했어!');
@@ -868,7 +873,7 @@ function openCreate() {
       b.addEventListener('pointerenter', () => me.setLook(k, {}));
       b.addEventListener('click', async () => {
         b.disabled = true;
-        try { await saveAvatar(k, (S.avatar && S.avatar.look) || {}); closeSheet(true); me.emote('happy'); toast('반가워요! 왼쪽 아래를 밀어서 걸어 보세요.', 4000); }
+        try { await saveAvatar(k, (S.avatar && S.avatar.look) || {}); closeSheet(true); me.emote('happy'); toast('왼쪽 아래를 밀어서 걸어요!', 4000); }
         catch (e) { toast(e.message); b.disabled = false; }
       });
       row.append(b);
@@ -1256,12 +1261,12 @@ function updateOthers(dt, t) {
     return;
   }
   $('load').hidden = true; $('hud').hidden = false;
-  if (coarse) $('joyHint').hidden = false; else $('joyHint').textContent = '방향키나 WASD로 걷기';
+  if (coarse) $('joyHint').hidden = false; else $('joyHint').textContent = 'WASD로 걷기';
   if (!new URLSearchParams(location.search).has('still')) renderer.setAnimationLoop(frame);
   else frame();
   const needBirth = () => { let skip = null; try { skip = localStorage.getItem('birth.skip'); } catch (e) {} return S.info.kind === 'student' && !S.me.birth && skip !== String(S.me.today); };
   if (!S.avatar || !S.avatar.gender) { openCreate(); if (needBirth()) sheetOnClose = ((f) => () => { if (f) f(); setTimeout(() => openBirth(), 300); })(sheetOnClose); }
   else if (needBirth()) openBirth();
-  else toast((S.info.kind === 'teacher' ? '선생님, ' : '') + '우리 마을에 온 걸 환영해요! ⛪ 오른쪽 길로 가면 교회예요.', 4000);
+  else toast((S.info.kind === 'teacher' ? '선생님, ' : '') + '환영해요! 오른쪽 길로 가면 교회 ⛪', 4000);
   if (isBirthday(S.me.birth, S.me.today)) setTimeout(() => { showFx('', '🎂 생일 축하해요, ' + S.info.name + '!', 3500); me.emote('happy'); }, 800);
 })();

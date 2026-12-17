@@ -59,7 +59,8 @@ select.mini{border:2px solid var(--line);padding:0 8px}
 .list li .x{border:0;background:none;color:var(--soft);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;min-height:32px}
 a.tile{color:inherit;text-decoration:none}
 .tile h3{font-size:22px}
-.tile span{font-size:13px;color:var(--soft)}
+.tile span{display:block;font-size:13px;color:var(--soft);white-space:nowrap}
+.tile h3{white-space:nowrap}
 .tile i{font-style:normal;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;margin-bottom:10px}
 .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
 .names button{border:2px solid var(--line);background:var(--field);color:var(--ink);border-radius:14px;padding:12px 10px;font:inherit;font-weight:700;font-size:17px;min-height:56px;cursor:pointer;text-align:center}
@@ -87,7 +88,8 @@ a.tile{color:inherit;text-decoration:none}
 .townCard::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(255,255,255,.25) 0 2px,transparent 3px),radial-gradient(circle at 60% 70%,rgba(255,255,255,.2) 0 2px,transparent 3px),radial-gradient(circle at 30% 30%,rgba(255,255,255,.2) 0 1.5px,transparent 2.5px);pointer-events:none}
 .townCard .tsheep{font-size:44px;line-height:1;background:#fff8ec;border-radius:18px;width:66px;height:66px;display:grid;place-items:center;flex:0 0 auto}
 .townCard b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:24px}
-.townCard small{display:block;opacity:.85;font-size:13px;line-height:1.4}
+.townCard small{display:block;opacity:.85;font-size:13px;line-height:1.4;white-space:nowrap}
+.townCard>span:nth-child(2){flex:1;min-width:0}
 .townCard .tgo{margin-left:auto;background:var(--sun);color:#3a2a00;font-weight:700;border-radius:999px;padding:8px 14px;white-space:nowrap}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
 .tag.new{background:#ffe4dc;color:#c2411f}.tag.old{background:#e3edff;color:#2563c9}.tag.nopw{background:#f1f1f1;color:#777}
@@ -133,7 +135,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
             <div class="chips" id="pChips"></div>
             <div class="names" id="names"></div>
             <p class="empty" id="namesEmpty">아직 명단에 학생이 없어요.</p>
-            <button class="link" id="newOpen" type="button">내 이름이 없어요 (새 친구 가입)</button>
+            <button class="link" id="newOpen" type="button">이름이 없어요? 새 친구 가입</button>
           </div>
           <div id="pwStep" hidden>
             <p style="font-size:20px;margin:14px 0 0;font-weight:700" id="pwWho"></p>
@@ -170,7 +172,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       </form>
     </div>
     <p class="note" id="conn">연결 중…</p>
-    <p class="note" style="margin-top:6px" id="pwaNote">휴대폰에서 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있어요.</p>
+    <p class="note" style="margin-top:6px" id="pwaNote">공유 → "홈 화면에 추가"로 앱처럼 써요</p>
     <p class="note" id="apkNote" hidden><a href="https://github.com/ysi9133-cmd/sunday-school-app/releases/download/android-latest/sunday-school.apk" style="color:#fff;font-weight:700">📱 안드로이드 앱 내려받기</a></p>
   </section>
 
@@ -179,14 +181,14 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
     <div class="top"><span class="who" id="tWho"></span><button class="out" data-out>로그아웃</button></div>
     <div class="welcome"><span class="badge">선생님</span><h2 id="tHello"></h2></div>
     <div class="menu">
-      <a class="tile" href="#attCard"><div><i style="background:#e3edff">✓</i><h3>출석 현황</h3></div><span>교회 출석 도장 기록</span></a>
-      <a class="tile" href="#talent" data-jump="talent"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>반별로 달란트 주기</span></a>
-      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>다음 단계에서 만들어요</span></div>
-      <a class="tile" href="#roster" id="rosterTile"><div><i style="background:#dff5e3">♪</i><h3>전체 명단</h3></div><span>명단, 새친구, 비밀번호 관리</span></a>
+      <a class="tile" href="#attCard"><div><i style="background:#e3edff">✓</i><h3>출석 현황</h3></div><span>출석 도장 기록</span></a>
+      <a class="tile" href="#talent" data-jump="talent"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>반별 달란트 주기</span></a>
+      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>곧 만들어요</span></div>
+      <a class="tile" href="#roster" id="rosterTile"><div><i style="background:#dff5e3">♪</i><h3>전체 명단</h3></div><span>명단 · 비밀번호 관리</span></a>
     </div>
     <a class="townCard" href="town.html" id="tTown">
       <span class="tsheep" aria-hidden="true">🐑</span>
-      <span><b>마을 입장</b><small>선생님 양으로 마을에 들어가요. 선생님은 달란트가 무제한이에요</small></span>
+      <span><b>마을 입장</b><small>달란트 무제한</small></span>
       <span class="tgo">입장 ›</span>
     </a>
     <div class="card" id="talent">
@@ -272,13 +274,13 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
     <div class="welcome"><span class="badge st">학생</span><h2 id="sHello"></h2></div>
     <a class="townCard" href="town.html" id="sTown">
       <span class="tsheep" aria-hidden="true">🐑</span>
-      <span><b>우리 양 마을 가기</b><small>3D 마을에서 교회에 가고, 우리 집을 꾸미고, 친구 마을에 놀러 가요</small></span>
+      <span><b>우리 양 마을 가기</b><small>교회 · 우리 집 · 친구 마을</small></span>
       <span class="tgo">입장 ›</span>
     </a>
     <div class="menu">
       <div class="tile"><div><i style="background:#e3edff">✓</i><h3>내 출석</h3></div><span class="big" id="myAtt">0번</span></div>
       <div class="tile"><div><i style="background:#fff3cc">★</i><h3>받은 달란트</h3></div><span class="big" id="myTal">0개</span></div>
-      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 보기</h3></div><span>다음 단계에서 만들어요</span></div>
+      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 보기</h3></div><span>곧 만들어요</span></div>
       <div class="tile"><div><i style="background:#dff5e3">✝</i><h3>이번 주 말씀</h3></div><span id="myVerse">교회 두루마리에서 퀴즈!</span></div>
     </div>
     <div class="card">
@@ -291,7 +293,9 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
+<script src="lib/fit.js"></script>
 <script>
+fitText.watch('.welcome h2, .tile h3, .tile span, .townCard b, .townCard small, button, .btn, .chip, h2, #pwaNote', 11);
 {
 const $ = id => document.getElementById(id);
 let role = 'teacher', mode = 'login', sb = null, me = null;

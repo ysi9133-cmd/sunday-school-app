@@ -5,10 +5,10 @@ export const SEASONS = [
 export const SEASON_NAME = Object.fromEntries(SEASONS.map(([k, n]) => [k, n]));
 
 export const PALETTE = {
-  winter: { sky: '#0d1b3c', fog: [26, 75], hemi: ['#7c93d6', '#1b2440', 1.0], key: ['#a9c0ff', 1.35], exposure: 1.15, ground: '#e9f0fb', groundEm: ['#22335a', 0.3], plot: '#f7faff', mtn: '#c9d6f0', night: true, fall: 'snow' },
-  spring: { sky: '#a7d8f5', fog: [40, 110], hemi: ['#ffffff', '#6a8a5a', 1.25], key: ['#fff1d6', 2.2], exposure: 1.0, ground: '#8cc767', groundEm: ['#000000', 0], plot: '#a3d47c', mtn: '#9cc58a', night: false, fall: 'petal' },
-  summer: { sky: '#6ec0f2', fog: [45, 120], hemi: ['#ffffff', '#5a8a4a', 1.3], key: ['#fff8e6', 2.5], exposure: 1.0, ground: '#5fb04a', groundEm: ['#000000', 0], plot: '#7cc463', mtn: '#6fae66', night: false, fall: null },
-  autumn: { sky: '#f3c99a', fog: [38, 105], hemi: ['#fff2de', '#8a6a4a', 1.15], key: ['#ffd9a3', 2.0], exposure: 1.0, ground: '#c9a45a', groundEm: ['#000000', 0], plot: '#d6b36c', mtn: '#c08a5a', night: false, fall: 'leaf' },
+  winter: { fogColor: '#eef5ff', fog: [50, 140], hemi: ['#e4f0ff', '#a8b8c8', 1.35], key: ['#fff4e2', 2.3], exposure: 1.0, fall: 'snow' },
+  spring: { fogColor: '#e6f5ff', fog: [55, 150], hemi: ['#f2f8ff', '#7d9a5c', 1.35], key: ['#fff1d6', 2.5], exposure: 1.0, fall: 'petal' },
+  summer: { fogColor: '#d8f0ff', fog: [60, 160], hemi: ['#f4f9ff', '#6c9a50', 1.4], key: ['#fff8e6', 2.7], exposure: 1.0, fall: null },
+  autumn: { fogColor: '#ffe9cf', fog: [50, 145], hemi: ['#fff4e4', '#9a7a52', 1.3], key: ['#ffdcae', 2.4], exposure: 1.0, fall: 'leaf' },
 };
 
 // 계절에 맞게 보이고 숨기기: userData.seasons = ['spring', ...] / 눈 재질(material.userData.snow)은 겨울에만
