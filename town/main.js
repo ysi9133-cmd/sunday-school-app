@@ -440,7 +440,12 @@ function moveSheep(dt) {
   if (airborne || p.y > g + 0.01) {
     if (!airborne) { airborne = true; vy = 0; me.setAir(true); }
     vy -= GRAV * dt; p.y += vy * dt;
-    if (p.y <= g) { p.y = g; vy = 0; airborne = false; me.setAir(false); sfx.land(); }
+    if (p.y <= g) {
+      p.y = g; vy = 0; airborne = false; me.setAir(false); sfx.land();
+      // 강대상 발판에 올라서면 친구들 쪽(앞)을 봐요
+      const pl = platformsNow().find((q) => q.face != null && p.x > q.minX && p.x < q.maxX && p.z > q.minZ && p.z < q.maxZ);
+      if (pl) { heading = pl.face; me.group.rotation.y = heading; me.emote('wave', 2); }
+    }
   } else p.y = g;
 }
 

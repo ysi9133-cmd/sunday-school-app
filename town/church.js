@@ -408,8 +408,6 @@ export function buildChurchHall(THREE) {
     box(THREE, 18, 0.6, 6.5, new THREE.MeshStandardMaterial({ map: T.planks, color: '#e0b98a', roughness: 0.8 }), 0, 0.3, HALL.minZ + 3.25, scene);
     box(THREE, 12, 0.3, 0.9, new THREE.MeshStandardMaterial({ color: '#c79a66', roughness: 0.8 }), 0, 0.15, STAGE_Z + 0.45, scene);
     box(THREE, 18.2, 0.12, 0.2, m.darkWood, 0, 0.62, STAGE_Z, scene);
-    colliders.boxes.push({ minX: -9, maxX: -6, minZ: HALL.minZ, maxZ: STAGE_Z });
-    colliders.boxes.push({ minX: 6, maxX: 9, minZ: HALL.minZ, maxZ: STAGE_Z });
     // 무대와 계단은 점프해서 올라가요 (높이가 있는 바닥)
     platforms.push({ minX: -9, maxX: 9, minZ: HALL.minZ, maxZ: STAGE_Z, top: 0.6, wood: true });
     platforms.push({ minX: -6, maxX: 6, minZ: STAGE_Z, maxZ: STAGE_Z + 0.9, top: 0.3, wood: true });
@@ -420,6 +418,12 @@ export function buildChurchHall(THREE) {
     box(THREE, 0.12, 0.7, 0.04, m.gold, 0, 0.75, 0.47, pul); box(THREE, 0.45, 0.12, 0.04, m.gold, 0, 0.9, 0.47, pul);
     const bible = box(THREE, 0.55, 0.08, 0.4, new THREE.MeshStandardMaterial({ color: '#6b2b22' }), 0, 1.55, 0, pul); bible.rotation.x = -0.12;
     colliders.boxes.push({ minX: -1, maxX: 1, minZ: HALL.minZ + 3.6, maxZ: HALL.minZ + 4.8 });
+    // 강대상 뒤 발판 (점프해서 올라가면 강대상 위로 얼굴이 보여요) + 옆 작은 계단
+    const stepMat = new THREE.MeshStandardMaterial({ map: T.planks, color: '#d9a86c', roughness: 0.8 });
+    box(THREE, 1.5, 0.9, 1.0, stepMat, 0, 0.6 + 0.45, HALL.minZ + 3.05, scene);
+    box(THREE, 0.7, 0.45, 0.8, stepMat, 1.1, 0.6 + 0.225, HALL.minZ + 3.05, scene);
+    platforms.push({ minX: -0.75, maxX: 0.75, minZ: HALL.minZ + 2.55, maxZ: HALL.minZ + 3.55, top: 1.5, wood: true, face: 0 });
+    platforms.push({ minX: 0.75, maxX: 1.45, minZ: HALL.minZ + 2.65, maxZ: HALL.minZ + 3.45, top: 1.05, wood: true });
     // 출석 도장대 (강대상 앞 아래)
     const st = new THREE.Group(); st.position.set(0, 0, STAGE_Z + 1.6); scene.add(st);
     box(THREE, 1.2, 0.9, 0.7, new THREE.MeshStandardMaterial({ color: '#f3d9a4', roughness: 0.8 }), 0, 0.45, 0, st);
@@ -497,7 +501,7 @@ export function buildChurchHall(THREE) {
   // 왼쪽 벽: 선생님 게시판 + "주일학교" 현수막
   const papers = new THREE.Group();
   {
-    const bd = new THREE.Group(); bd.position.set(0, 0, 0.05); left.add(bd);
+    const bd = new THREE.Group(); bd.position.set(0, 0, 0.5); left.add(bd); // 기둥(앞면 0.36)보다 앞으로
     // left 벽 로컬: x = 방의 z 방향(뒤집힘), 벽 길이 42
     const bx = -(2 - (HALL.minZ + HALL.maxZ) / 2);
     bd.position.x = bx;
@@ -512,7 +516,7 @@ export function buildChurchHall(THREE) {
       x.font = '96px Jua, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center';
       ['★', '주', '일', '학', '교', '♥'].forEach((ch, i) => { x.fillStyle = cols[i % 4]; x.fillText(ch, 70 + i * 100, h / 2 + 6); });
     }), transparent: true }));
-    banner.position.set(9, 6.4, 0.05); left.add(banner);
+    banner.position.set(9, 6.4, 0.42); left.add(banner);
   }
   const paperMats = ['#fffdf3', '#fff2b8', '#ffe1ea', '#e3f1ff'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
   function setBoardCount(n) {
@@ -525,7 +529,7 @@ export function buildChurchHall(THREE) {
     }
   }
   const boardSpot = [HALL.minX + 1.6, 2];
-  colliders.boxes.push({ minX: HALL.minX, maxX: HALL.minX + 0.5, minZ: -1, maxZ: 5 });
+  colliders.boxes.push({ minX: HALL.minX, maxX: HALL.minX + 0.85, minZ: -1, maxZ: 5 });
   // 말씀 책장 + 두루마리 받침 (무대 왼쪽 앞)
   const scrollSpot = [-10.5, STAGE_Z + 2.2];
   {
@@ -550,6 +554,8 @@ export function buildChurchHall(THREE) {
   // 피아노 (무대 오른쪽)
   {
     const pi = new THREE.Group(); pi.position.set(7.4, 0.6, HALL.minZ + 2.6); pi.rotation.y = -0.4; scene.add(pi);
+    // 피아노만 막고 뒤로는 지나갈 수 있어요
+    for (const k of [-0.6, 0, 0.6]) colliders.circles.push({ x: 7.4 + Math.cos(-0.4) * k, z: HALL.minZ + 2.6 - Math.sin(-0.4) * k, r: 0.5 });
     const pm = new THREE.MeshStandardMaterial({ color: '#3a2418', roughness: 0.4 });
     box(THREE, 2.2, 1.5, 0.7, pm, 0, 0.75, 0, pi);
     box(THREE, 2.2, 0.08, 0.45, pm, 0, 0.95, 0.5, pi);
