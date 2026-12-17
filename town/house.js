@@ -26,7 +26,9 @@ export const HOUSE_ITEMS = [
   ['basket', '바구니', 'tt/picnic/picnic_basket_round', 0.7, 0.3], ['cake', '케이크', 'tt/baked/cake_birthday', 1.0, 0.3], ['fridge', '냉장고', 'tt/kitchen/fridge', 0.65, 0.5],
   ['stove', '오븐', 'tt/kitchen/stove', 0.65, 0.5], ['boots', '장화', 'tt/house/boots', 0.6, 0], ['package', '선물 상자', 'tt/house/package', 0.6, 0.3],
 ];
-export const HITEM = Object.fromEntries(HOUSE_ITEMS.map(([k, n, m, s, r]) => [k, { name: n, model: m, s, r }]));
+// 점프해서 올라설 수 있는 가구의 윗면 높이
+const TOPS = { couch: 0.45, armchair: 0.45, armchair_blue: 0.45, chair: 0.48, chair_c: 0.48, stool: 0.4, table_low: 0.35, table: 0.75, table_small: 0.8, bed_big: 0.55, package: 0.3 };
+export const HITEM = Object.fromEntries(HOUSE_ITEMS.map(([k, n, m, s, r]) => [k, { name: n, model: m, s, r, top: TOPS[k] }]));
 export const HOUSE_MODELS = [...new Set(HOUSE_ITEMS.map((i) => i[2]).concat(['kk/bed_single_A', 'kk/cabinet_small_decorated', 'kk/shelf_B_large_decorated', 'kk/table_medium', 'kk/chair_A', 'kk/lamp_standing', 'kk/cactus_small_A', 'kk/pictureframe_large_B', 'kk/book_set']))];
 
 function shade(hex, k) {
@@ -129,7 +131,7 @@ export function buildHouse(THREE) {
     const tm = new THREE.MeshStandardMaterial({ color: '#c99566', roughness: 0.95 });
     for (const [r, y] of [[0.19, 0.1], [0.14, 0.36]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), tm); s.position.y = y; s.castShadow = true; teddy.add(s); }
     for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), tm); e.position.set(sx * 0.1, 0.48, 0); teddy.add(e); }
-    colliders.boxes.push({ minX: -5.75, maxX: -4.05, minZ: -4.5, maxZ: -1.5 });
+    colliders.boxes.push({ minX: -5.75, maxX: -4.05, minZ: -4.5, maxZ: -1.5, top: 0.94 });
     g.add(model('kk/cabinet_small_decorated', { s: 0.75, x: -3.55, z: -4.45 }));
     colliders.circles.push({ x: -3.55, z: -4.45, r: 0.45 });
     // 책상 + 의자 + 책 선반 (오른쪽 뒤)
@@ -138,7 +140,7 @@ export function buildHouse(THREE) {
     g.add(model('kk/chair_A', { s: 0.85, x: 4.3, z: -2.9, ry: Math.PI }));
     const sh = model('kk/shelf_B_large_decorated', { s: 0.9, x: 4.3, y: 2.0, z: -4.75 }); g.add(sh);
     colliders.boxes.push({ minX: 3.5, maxX: 5.1, minZ: -5, maxZ: -3.3 });
-    colliders.circles.push({ x: 4.3, z: -2.9, r: 0.35 });
+    colliders.circles.push({ x: 4.3, z: -2.9, r: 0.35, top: 0.48 });
     g.add(model('kk/lamp_standing', { s: 0.8, x: 5.9, z: -4.3 }));
     colliders.circles.push({ x: 5.9, z: -4.3, r: 0.3 });
     g.add(model('kk/cactus_small_A', { s: 0.8, x: 2.9, z: -4.5 }));
@@ -150,14 +152,19 @@ export function buildHouse(THREE) {
     const rim = new THREE.Mesh(new THREE.RingGeometry(2.25, 2.42, 48), new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 1 })); rim.rotation.x = -Math.PI / 2; rim.position.set(0, 0.016, 0.5); rim.scale.y = 0.75; g.add(rim);
   }
 
+  const FRAME_IN = [0.93, 0.9, 0.9];
   // ── 낙서 그림판 6개 (왼쪽 벽 3, 오른쪽 벽 3) ──
   const frames = [];
-  const emptyTex = canvasTexture(textCanvas('+ 그림 그리기', { w: 512, h: 300, bg: '#ffffff', fg: '#b9a58a', border: '#efe4d2', radius: 20, size: 54 }));
+  const emptyTex = canvasTexture(textCanvas('+ 그림 그리기', { w: 512, h: 300, bg: '#ffffff', fg: '#b9a58a', border: '', radius: 1, size: 54 }));
   const slotPos = [[left, -2.6], [left, 0.2], [left, 3.0], [right, 2.6], [right, -0.2], [right, -3.0]];
   slotPos.forEach(([wall, lx], i) => {
     const f = new THREE.Group(); f.position.set(lx, 2.35, 0.06); wall.add(f);
-    const fr = model('kk/pictureframe_large_B', { s: 0.85 }); fr.rotation.x = 0; fr.position.set(0, -0.5, -0.05); f.add(fr);
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.82), new THREE.MeshStandardMaterial({ map: emptyTex, roughness: 0.9 })); pic.position.set(0, 0.0, 0.08); f.add(pic);
+    // 액자 크기를 재서 그림판이 액자 안쪽에 딱 맞게
+    const fr = model('kk/pictureframe_large_B', { s: 0.85 }); fr.rotation.x = 0; fr.position.set(0, 0, 0);
+    const bb = new THREE.Box3().setFromObject(fr), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+    fr.position.set(-c.x, -c.y, -bb.min.z); f.add(fr);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(sz.x * FRAME_IN[0], sz.y * FRAME_IN[1]), new THREE.MeshStandardMaterial({ map: emptyTex, roughness: 0.9 }));
+    pic.position.set(0, 0, sz.z * FRAME_IN[2]); f.add(pic);
     f.userData.slot = i; pic.userData.slot = i;
     frames.push({ group: f, pic, wall });
   });
@@ -188,7 +195,7 @@ export function buildHouse(THREE) {
       const info = HITEM[it.k]; if (!info) continue;
       const o = model(info.model, { s: info.s, x: it.x + 0.5, z: it.z + 0.5, ry: (it.r || 0) * Math.PI / 2 });
       o.userData.item = it; itemLayer.add(o);
-      if (info.r > 0) itemCol.push({ x: it.x + 0.5, z: it.z + 0.5, r: info.r });
+      if (info.r > 0) itemCol.push({ x: it.x + 0.5, z: it.z + 0.5, r: info.r, top: info.top });
     }
   }
   const baseCol = { circles: colliders.circles.slice(), boxes: colliders.boxes };

@@ -369,10 +369,12 @@ function collide(p, r) {
   const B = room === 'church' ? hall.bounds : room === 'house' ? house.bounds : BOUNDS;
   for (const set of sets) {
     for (const c of set.circles) {
+      if (c.top != null && p.y >= c.top - 0.08) continue; // 위에 올라서 있으면 안 막혀요
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + r;
       if (d < min && d > 1e-4) { p.x = c.x + (dx / d) * min; p.z = c.z + (dz / d) * min; }
     }
     for (const b of set.boxes) {
+      if (b.top != null && p.y >= b.top - 0.08) continue;
       const cx = Math.max(b.minX, Math.min(p.x, b.maxX)), cz = Math.max(b.minZ, Math.min(p.z, b.maxZ));
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
       if (d < r) {
@@ -393,6 +395,12 @@ const platformsNow = () => room === 'church' ? hall.platforms : NO_PLAT;
 function groundAt(x, z) {
   let g = 0;
   for (const q of platformsNow()) if (x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ) g = Math.max(g, q.top);
+  // 집 안 침대·의자·탁자 위 (점프해서 올라가요)
+  if (room === 'house') {
+    const C = house.colliders;
+    for (const c of C.circles) if (c.top != null && Math.hypot(x - c.x, z - c.z) < c.r + 0.15) g = Math.max(g, c.top);
+    for (const b of C.boxes) if (b.top != null && x > b.minX - 0.1 && x < b.maxX + 0.1 && z > b.minZ - 0.1 && z < b.maxZ + 0.1) g = Math.max(g, b.top);
+  }
   return g;
 }
 function doJump() {
@@ -439,7 +447,7 @@ function moveSheep(dt) {
   const g = groundAt(p.x, p.z);
   if (airborne || p.y > g + 0.01) {
     if (!airborne) { airborne = true; vy = 0; me.setAir(true); }
-    vy -= GRAV * dt; p.y += vy * dt;
+    p.y += vy * dt - 0.5 * GRAV * dt * dt; vy -= GRAV * dt; // 프레임이 느려도 점프 높이가 같게
     if (p.y <= g) {
       p.y = g; vy = 0; airborne = false; me.setAir(false); sfx.land();
       // 강대상 발판에 올라서면 친구들 쪽(앞)을 봐요
