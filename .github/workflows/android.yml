@@ -32,7 +32,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx cap add android
-          npx capacitor-assets generate --android --iconBackgroundColor '#2563c9' --iconBackgroundColorDark '#2563c9' --splashBackgroundColor '#0d1b3c' --splashBackgroundColorDark '#0d1b3c'
+          npx capacitor-assets generate --android --iconBackgroundColor '#8fd1ec' --iconBackgroundColorDark '#8fd1ec' --splashBackgroundColor '#eaf6fc' --splashBackgroundColorDark '#0d1b3c'
           npx cap sync android
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
@@ -68,7 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --title "주일학교 안드로이드 앱" --notes "휴대폰에서 sunday-school.apk 를 눌러 내려받고 설치하세요."
+          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --title "양떼목장 안드로이드 앱" --notes "휴대폰에서 sunday-school.apk 를 눌러 내려받고 설치하세요."
           gh release upload android-latest "$RUNNER_TEMP/sunday-school.apk" --clobber
           gh release edit android-latest --notes "휴대폰에서 아래 sunday-school.apk 를 눌러 내려받고 설치하세요. (버전 1.${{ github.run_number }}, ${KEY_NOTE})"
       - uses: actions/upload-artifact@v4

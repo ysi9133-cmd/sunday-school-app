@@ -1,9 +1,9 @@
 {
   "appId": "kr.sundayschool.app",
-  "appName": "주일학교",
+  "appName": "양떼목장",
   "webDir": "www",
   "appendUserAgent": "SundaySchoolApp",
-  "backgroundColor": "#0d1b3c",
+  "backgroundColor": "#eaf6fc",
   "server": {
     "url": "https://sunday-school-app-henna.vercel.app",
     "androidScheme": "https",
