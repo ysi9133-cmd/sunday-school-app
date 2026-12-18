@@ -56,7 +56,13 @@ export const sfx = {
   happy() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.15, when: i * 0.08 })); },
   door() { tone(220, 0.25, { type: 'sine', vol: 0.18, slide: -60 }); noise(0.2, { vol: 0.06, freq: 400 }); },
   shutter() { noise(0.05, { vol: 0.3, freq: 3000 }); noise(0.08, { vol: 0.2, freq: 1800 }); },
-  coin() { tone(988, 0.08, { type: 'square', vol: 0.08 }); tone(1319, 0.25, { type: 'square', vol: 0.08, when: 0.08 }); },
+  // 찬양: 짧고 밝은 멜로디 (함께면 화음까지)
+  praise(big) {
+    const mel = [523, 587, 659, 784, 659, 784, 880, 1047];
+    mel.forEach((f, i) => tone(f, 0.26, { type: 'triangle', vol: 0.13, when: i * 0.2 }));
+    if (big) mel.forEach((f, i) => tone(f * 0.75, 0.3, { type: 'sine', vol: 0.09, when: i * 0.2 }));
+  },
+    coin() { tone(988, 0.08, { type: 'square', vol: 0.08 }); tone(1319, 0.25, { type: 'square', vol: 0.08, when: 0.08 }); },
 };
 
 // 배경음악: 오르골 느낌의 잔잔한 반복 (C장조, 찬양처럼 편안하게)
@@ -83,6 +89,19 @@ function startBgm() {
     bgmTimer = setTimeout(tick, len * beat * 1000);
   };
   tick();
+}
+
+// 폰이 잠기거나 다른 앱으로 가면 소리를 멈추고, 돌아오면 다시 켜요
+let paused = false;
+export function pauseAll() {
+  paused = true; clearTimeout(bgmTimer);
+  if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+}
+export function resumeAll() {
+  if (!paused) return; paused = false;
+  if (!ctx || !started) return;
+  clearTimeout(bgmTimer);
+  ctx.resume().then(() => { if (!paused) startBgm(); }).catch(() => {});
 }
 
 export function getMode() { return mode; }

@@ -1,7 +1,17 @@
+import * as THREE from 'three';
 // 내 집 안: KayKit 가구(무료) + 직접 고르는 색·무늬(이불·러그·벽지) + 벽에 거는 낙서 그림판 6개
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasTex, makeRoomShell, glowAt } from './church.js';
-import { model, ttMesh } from './assets.js';
+import { model as kkModel, ttMesh } from './assets.js';
+import { makeProp } from './props.js';
+// 'prop:키' 는 마을 테마 물건을 작게 줄여 장난감처럼 놓아요
+export function model(key, o = {}) {
+  if (!key.startsWith('prop:')) return kkModel(key, o);
+  const g = new THREE.Group(), p = makeProp(THREE, key.slice(5)); p.scale.setScalar(o.s || 0.5); g.add(p);
+  g.position.set(o.x || 0, o.y || 0, o.z || 0); g.rotation.y = o.ry || 0; g.userData.update = p.userData.update;
+  g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  return g;
+}
 import { textCanvas, canvasTexture } from './signs.js';
 
 export const COLORS = [
@@ -22,14 +32,21 @@ export const HOUSE_ITEMS = [
   ['cactus_small', '작은 선인장', 'kk/cactus_small_B', 0.9, 0.25], ['frame', '사진 액자', 'kk/pictureframe_standing_A', 0.9, 0.2], ['pillow_a', '노란 방석', 'kk/pillow_A', 0.9, 0],
   ['pillow_b', '파란 방석', 'kk/pillow_B', 0.9, 0], ['rug_oval', '동그란 깔개', 'kk/rug_oval_A', 0.7, 0], ['rug_stripe', '줄무늬 깔개', 'kk/rug_rectangle_stripes_B', 0.7, 0],
   ['bed_big', '큰 침대', 'kk/bed_double_B', 0.75, 1.0], ['plant', '화분', 'tt/bath/plant', 1.0, 0.3], ['ducky', '고무 오리', 'tt/bath/ducky', 1.4, 0],
+  ['rug_big_oval', '큰 동그란 러그', 'kk/rug_oval_B', 1.35, 0], ['rug_big_rect', '큰 네모 러그', 'kk/rug_rectangle_A', 1.35, 0], ['rug_big_stripe', '큰 줄무늬 러그', 'kk/rug_rectangle_stripes_A', 1.35, 0],
+  ['bookcase_big', '큰 책장', 'kk/shelf_A_big', 0.85, 0.7], ['table_long', '긴 식탁', 'kk/table_medium_long', 0.75, 0.9], ['bed_single', '작은 침대', 'kk/bed_single_B', 0.75, 0.8], ['couch_plain', '긴 소파', 'kk/couch', 0.8, 0.9],
+  ['toy_tent', '방 안 텐트', 'prop:army_tent', 0.6, 0.55], ['toy_tank', '장난감 탱크', 'prop:toy_tank', 0.42, 0.35], ['toy_jeep', '지프 장난감', 'prop:jeep', 0.4, 0.3],
+  ['toy_rocket', '장난감 로켓', 'prop:rocket', 0.45, 0.3], ['toy_ufo', '비행접시 모형', 'prop:ufo', 0.4, 0], ['toy_planet', '행성 등', 'prop:planet_lamp', 0.6, 0.25],
+  ['toy_trex', '티라노 인형', 'prop:trex', 0.4, 0.35], ['toy_longneck', '목 긴 공룡 인형', 'prop:longneck', 0.38, 0.35], ['toy_nest', '공룡 알', 'prop:dino_nest', 0.5, 0],
+  ['toy_goal', '작은 축구 골대', 'prop:soccer_goal', 0.5, 0], ['toy_trophy', '트로피', 'prop:trophy', 0.5, 0.25], ['toy_balls', '공 바구니', 'prop:balls', 0.6, 0.25],
+  ['toy_treasure', '보물 상자', 'prop:treasure', 0.6, 0.3], ['toy_sub', '잠수함 모형', 'prop:submarine', 0.45, 0.3], ['toy_lighthouse', '등대 모형', 'prop:lighthouse', 0.35, 0.3],
   ['radio', '라디오', 'tt/picnic/radio', 0.7, 0.3], ['cushion_red', '빨간 쿠션', 'tt/picnic/pillow_large_red', 0.6, 0], ['cushion_green', '초록 쿠션', 'tt/picnic/pillow_large_green', 0.6, 0],
   ['basket', '바구니', 'tt/picnic/picnic_basket_round', 0.7, 0.3], ['cake', '케이크', 'tt/baked/cake_birthday', 1.0, 0.3], ['fridge', '냉장고', 'tt/kitchen/fridge', 0.65, 0.5],
   ['stove', '오븐', 'tt/kitchen/stove', 0.65, 0.5], ['boots', '장화', 'tt/house/boots', 0.6, 0], ['package', '선물 상자', 'tt/house/package', 0.6, 0.3],
 ];
 // 점프해서 올라설 수 있는 가구의 윗면 높이
-const TOPS = { couch: 0.45, armchair: 0.45, armchair_blue: 0.45, chair: 0.48, chair_c: 0.48, stool: 0.4, table_low: 0.35, table: 0.75, table_small: 0.8, bed_big: 0.55, package: 0.3 };
+const TOPS = { couch_plain: 0.45, bed_single: 0.5, table_long: 0.75, couch: 0.45, armchair: 0.45, armchair_blue: 0.45, chair: 0.48, chair_c: 0.48, stool: 0.4, table_low: 0.35, table: 0.75, table_small: 0.8, bed_big: 0.55, package: 0.3 };
 export const HITEM = Object.fromEntries(HOUSE_ITEMS.map(([k, n, m, s, r]) => [k, { name: n, model: m, s, r, top: TOPS[k] }]));
-export const HOUSE_MODELS = [...new Set(HOUSE_ITEMS.map((i) => i[2]).concat(['kk/bed_single_A', 'kk/cabinet_small_decorated', 'kk/shelf_B_large_decorated', 'kk/table_medium', 'kk/chair_A', 'kk/lamp_standing', 'kk/cactus_small_A', 'kk/pictureframe_large_B', 'kk/book_set']))];
+export const HOUSE_MODELS = [...new Set(HOUSE_ITEMS.map((i) => i[2]).filter((k) => !k.startsWith('prop:')).concat(['kk/bed_single_A', 'kk/cabinet_small_decorated', 'kk/shelf_B_large_decorated', 'kk/table_medium', 'kk/chair_A', 'kk/lamp_standing', 'kk/cactus_small_A', 'kk/pictureframe_large_B', 'kk/book_set']))];
 
 function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;

@@ -17,7 +17,7 @@ export const cellAt = (x, z) => {
 export const BOUNDS = { minX: -16, maxX: 34, minZ: -16, maxZ: 21.5 };
 export const SPOTS = {
   spawn: [0, 12.6], guestbook: [3.8, -7.3], owner: [-2.0, -7.3], cabin: [0, -12.2], cabinDoor: [0.95, -7.9],
-  church: [25, 4], churchDoor: [17.4, 4], cake: [6.6, -8.2], pond: [13, -17.5], stickers: [-4.6, -7.7],
+  church: [25, 4], churchDoor: [17.4, 4], cake: [6.6, -8.2], pond: [13, -16.2], stickers: [-4.6, -7.7],
   prayer: [20.5, 13.2], fountain: [11.5, 16.8],
 };
 
@@ -137,15 +137,26 @@ export function buildWorld(THREE, { low = false } = {}) {
     const fall = new THREE.Mesh(new THREE.PlaneGeometry(3.4, H + 0.3, 1, 1), fallMat); fall.position.set(px, H / 2, cz + 1.2); group.add(fall);
     const stream = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 8), waterMat); stream.rotation.x = -Math.PI / 2; stream.position.set(px, H + 0.02, cz - 3.4); group.add(stream);
     for (const sx of [-1, 1]) { const rk = ttMesh(new RoundedBoxGeometry(1.4, H + 0.6, 2.4, 3, 0.55), 'steel', { lo: 0.0, hi: 0.6 }); rk.position.set(px + sx * 2.35, (H + 0.6) / 2, cz + 0.6); rk.rotation.y = sx * 0.2; statics.add(rk); }
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(3.4, 40), waterMat); pond.rotation.x = -Math.PI / 2; pond.position.set(px, 0.05, pz); pond.scale.y = 0.7; group.add(pond);
+    // 큰 연못 (가로 12, 세로 7) + 연잎 + 오리
+    const PR = 6, PK = 0.6;
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(PR, 64), waterMat); pond.rotation.x = -Math.PI / 2; pond.position.set(px, 0.05, pz); pond.scale.y = PK; group.add(pond);
     // 연못 둘레 돌
-    for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; const s = ttMesh(new RoundedBoxGeometry(0.9, 0.35, 0.7, 2, 0.16), 'steel', { lo: 0, hi: 0.5 }); s.position.set(px + Math.cos(a) * 3.7, 0.12, pz + Math.sin(a) * 2.7); s.rotation.y = -a; statics.add(s); }
+    for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2; if (Math.sin(a) < -0.55 && Math.abs(Math.cos(a)) < 0.35) continue; const s = ttMesh(new RoundedBoxGeometry(1.0 + (i % 3) * 0.15, 0.35, 0.7, 2, 0.16), 'steel', { lo: 0, hi: 0.5 }); s.position.set(px + Math.cos(a) * (PR + 0.3), 0.12, pz + Math.sin(a) * (PR * PK + 0.3)); s.rotation.y = -a; statics.add(s); }
+    const padMat = new THREE.MeshStandardMaterial({ color: '#5fb85a', roughness: 0.8 }), lotus = new THREE.MeshStandardMaterial({ color: '#ffb3cf', roughness: 0.7 });
+    const pads = [];
+    for (const [dx, dz, r] of [[-3.2, 0.6, 0.55], [-2.4, 1.6, 0.4], [2.8, 1.2, 0.6], [3.6, -0.4, 0.45], [-0.8, 2.2, 0.5], [1.2, -1.6, 0.4], [-4.1, -0.8, 0.4]]) {
+      const pd = new THREE.Mesh(new THREE.CircleGeometry(r, 20, 0.3, Math.PI * 2 - 0.3), padMat); pd.rotation.x = -Math.PI / 2; pd.position.set(px + dx, 0.07, pz + dz); pd.rotation.z = dx; group.add(pd); pads.push(pd);
+      if (r > 0.5) { const fl = new THREE.Group(); fl.position.set(px + dx + 0.1, 0.1, pz + dz); for (let k = 0; k < 6; k++) { const pe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), lotus); pe.scale.set(0.6, 1.3, 0.35); const a = k / 6 * 6.28; pe.position.set(Math.cos(a) * 0.08, 0.08, Math.sin(a) * 0.08); pe.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); fl.add(pe); } const c = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: '#ffd23f' })); c.position.y = 0.1; fl.add(c); group.add(fl); }
+    }
+    const ducks = [];
+    for (let i = 0; i < 3; i++) { const d = model('tt/bath/ducky', { s: i ? 0.9 : 1.3 }); group.add(d); ducks.push(d); }
+    updates.push((t) => ducks.forEach((d, i) => { const a = t * (0.12 + i * 0.03) + i * 2.1, rx = (PR - 1.6 - i * 0.6), rz = rx * PK; d.position.set(px + Math.cos(a) * rx, 0.05 + Math.sin(t * 2 + i) * 0.02, pz + Math.sin(a) * rz); d.rotation.y = -a + Math.PI; }));
     const foamMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, transparent: true, opacity: 0.85 });
     const foam = [];
     for (let i = 0; i < 10; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), foamMat); f.userData.k = i / 10; group.add(f); foam.push(f); }
     const riv = new THREE.Mesh(new THREE.PlaneGeometry(60, 2.6), waterMat); riv.rotation.x = -Math.PI / 2; riv.position.set(px + 32, 0.045, pz + 0.3); group.add(riv);
     for (let x = px + 4; x < px + 62; x += 2.2) for (const sz of [-1.55, 1.95]) { const s = ttMesh(new RoundedBoxGeometry(1.6, 0.3, 0.55, 2, 0.13), 'steel', { lo: 0, hi: 0.5 }); s.position.set(x + rnd() * 0.4, 0.1, pz + sz); statics.add(s); }
-    colliders.circles.push({ x: px, z: pz, r: 3.4 });
+    for (const dx of [-3.6, -1.2, 1.2, 3.6]) colliders.circles.push({ x: px + dx, z: pz, r: Math.sqrt(Math.max(0.5, 1 - (dx / PR) ** 2)) * PR * PK + 0.2 });
     colliders.boxes.push({ minX: px, maxX: px + 62, minZ: pz - 1.6, maxZ: pz + 2.1 });
     updates.push((t) => {
       waterMat.map.offset.x = t * 0.04; fallMat.map.offset.y = t * 0.9;

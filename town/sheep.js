@@ -3,6 +3,9 @@
 // scene.add(sheep.group); 매 프레임 sheep.update(dt, t, speed)
 // sheep.emote('happy' | 'cry' | 'pray' | 'wave'), sheep.say('말풍선'), sheep.sit(true), sheep.setLook(gender, look), sheep.setName('이름')
 
+import { OUTFITS, OUTFIT_INFO } from './outfits.js';
+import { createPet, PET_INFO } from './pets.js';
+
 export const WOOL_COLORS = {
   '': '#fffaf2', wool_pink: '#f7c6d4', wool_sky: '#bcd9f4', wool_mint: '#bfe8d3', wool_lemon: '#f6e7a1',
   wool_lavender: '#d8c8f0', wool_cocoa: '#b88b6a', wool_gray: '#b9bac3'
@@ -296,8 +299,8 @@ export function createSheep(THREE, opts = {}) {
   }
 
   // 꾸미기 자리
-  const slots = { hat: new THREE.Group(), neck: new THREE.Group(), eyes: new THREE.Group(), back: new THREE.Group() };
-  head.add(slots.hat, slots.eyes); torso.add(slots.neck, slots.back);
+  const slots = { hat: new THREE.Group(), neck: new THREE.Group(), eyes: new THREE.Group(), back: new THREE.Group(), body: new THREE.Group() };
+  head.add(slots.hat, slots.eyes); torso.add(slots.neck, slots.back, slots.body);
 
   // 이름표
   let tag = null;
@@ -349,7 +352,14 @@ export function createSheep(THREE, opts = {}) {
         g.add(m);
       }
     }
+    // 펫: 양 옆을 따라다녀요 (양과 같은 곳(scene)에 놓여요)
+    const pk = look.pet && PET_INFO[look.pet] ? look.pet : null;
+    if ((pet && pet.key) !== pk) {
+      if (pet && pet.group.parent) pet.group.parent.remove(pet.group);
+      pet = pk ? createPet(THREE, pk) : null;
+    }
   }
+  let pet = null;
   setLook(opts.gender, opts.look || {});
   if (opts.name) setName(opts.name);
 
@@ -444,8 +454,41 @@ export function createSheep(THREE, opts = {}) {
   const baseUpdate = update;
   let airborne = false;
   function setAir(on) { airborne = !!on; }
+  // 머리 위 감정 이모티콘 (하트·물음표·박수…)
+  const pops = [];
+  function pop(icon, secs = 2.2) {
+    const c = S.canvas(128, 128, (x, w, h) => { x.font = '96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(icon, w / 2, h / 2 + 6); });
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthWrite: false, depthTest: false, transparent: true }));
+    sp.renderOrder = 13; sp.position.set((Math.random() - 0.5) * 0.3, 1.75, 0); sp.scale.setScalar(0.01);
+    group.add(sp); pops.push({ sp, t: 0, life: secs });
+  }
+  let danceT = 0;
+  function dance(secs = 4) { danceT = secs; emote('happy', secs); hop = 0; }
   function update2(dt, t, speed) {
     baseUpdate(dt, t, speed);
+    if (danceT > 0) {
+      // 찬양 춤: 두 팔을 번갈아 높이, 몸을 좌우로 흔들며 통통
+      danceT -= dt;
+      const k = Math.sin(t * 7);
+      arms[0].rotation.z = THREE.MathUtils.lerp(arms[0].rotation.z, -(2.2 + k * 0.5), 0.3);
+      arms[1].rotation.z = THREE.MathUtils.lerp(arms[1].rotation.z, 2.2 - k * 0.5, 0.3);
+      root.rotation.z = k * 0.12; root.position.y += Math.abs(Math.sin(t * 7)) * 0.12;
+      head.rotation.z = -k * 0.1;
+    }
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const p = pops[i]; p.t += dt;
+      const a = Math.min(1, p.t / 0.25);
+      p.sp.scale.setScalar(0.62 * (a < 1 ? 1 - Math.pow(1 - a, 3) * 1.0 + Math.sin(a * Math.PI) * 0.25 : 1));
+      p.sp.position.y = 1.75 + p.t * 0.35;
+      p.sp.material.opacity = Math.min(1, (p.life - p.t) * 3);
+      if (p.t >= p.life) { group.remove(p.sp); p.sp.material.map.dispose(); p.sp.material.dispose(); pops.splice(i, 1); }
+    }
+    if (pet) {
+      if (group.parent && pet.group.parent !== group.parent) group.parent.add(pet.group);
+      pet.group.visible = group.visible;
+      pet.update(dt, t, group.position, group.rotation.y, group.position.y);
+    }
     if (airborne) {
       // 점프: 다리는 모으고 팔은 위로
       legs[0].rotation.x = THREE.MathUtils.lerp(legs[0].rotation.x, -0.55, 0.35);
@@ -460,7 +503,8 @@ export function createSheep(THREE, opts = {}) {
     }
   }
 
-  return { group, update: update2, emote, setLook, setName, say, sit, setAir, get sitting() { return sitting; }, get look() { return lookNow; }, head, facePoint };
+  function dispose() { if (pet && pet.group.parent) pet.group.parent.remove(pet.group); }
+  return { group, update: update2, emote, pop, dance, dispose, get pet() { return pet; }, setLook, setName, say, sit, setAir, get sitting() { return sitting; }, get look() { return lookNow; }, head, facePoint };
 }
 
 function rounded(geo, r) {
@@ -596,6 +640,8 @@ export const ACCESSORIES = {
   },
 };
 
+Object.assign(ACCESSORIES, OUTFITS);
+
 function scarf(THREE, a, b) {
   const g = new THREE.Group();
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
@@ -645,4 +691,5 @@ export const ACC_INFO = {
   eyes_round: ['eyes', '동그란 안경'], eyes_star: ['eyes', '별 안경'],
   back_wings: ['back', '천사 날개'], back_cape: ['back', '빨간 망토'],
 };
-export const SLOT_NAMES = { wool: '털 색', hat: '모자', neck: '목', eyes: '눈', back: '등' };
+Object.assign(ACC_INFO, OUTFIT_INFO, Object.fromEntries(Object.entries(PET_INFO).map(([k, n]) => [k, ['pet', n]])));
+export const SLOT_NAMES = { wool: '털 색', body: '옷', hat: '모자', neck: '목', eyes: '눈', back: '등', pet: '펫' };

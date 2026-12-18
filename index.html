@@ -129,10 +129,46 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
 .slot{display:grid;grid-template-columns:90px 1fr 1fr 40px;gap:6px;align-items:center;margin-top:8px}
 .slot select,.slot input{min-height:42px;padding:6px 8px;font-size:15px}
 .lockBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* 달란트 표 */
+.ttWrap{overflow-x:auto;margin-top:12px;border-radius:14px;border:1px solid var(--line);-webkit-overflow-scrolling:touch}
+.tt{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+.tt th,.tt td{padding:4px 3px;text-align:center;border-bottom:1px solid var(--line);vertical-align:middle}
+.tt tr:last-child td{border-bottom:0}
+.tt th:first-child,.tt td:first-child{position:sticky;left:0;background:var(--card);z-index:1;text-align:left;padding-left:10px;width:96px;max-width:96px}
+.tt th.sum,.tt td.sum{position:sticky;right:0;background:var(--card);z-index:1;font-weight:700;color:light-dark(#b07800,#ffcc33);min-width:54px;padding-right:8px}
+.tt thead th{font-size:13px;color:var(--soft)}
+.tt .colh{border:2px solid #f0d58a;background:light-dark(#fff8e1,#2a2614);color:var(--ink);border-radius:12px;padding:4px 6px;font:inherit;font-size:13px;font-weight:700;min-height:48px;min-width:52px;cursor:pointer;line-height:1.15}
+.tt .colh b{display:block;color:light-dark(#b07800,#ffcc33);font-size:12px}
+.tt .cell{width:46px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--field);font-size:20px;font-weight:700;color:#fff;cursor:pointer;padding:0}
+.tt .cell[aria-pressed=true]{background:#2563c9;border-color:#2563c9}
+.tt .nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.tt .nm small{display:block;font-size:11px;color:var(--soft);font-weight:400}
+.focusHead{display:flex;align-items:center;gap:8px;margin-top:12px;padding:12px;border-radius:14px;background:light-dark(#fff8e1,#2a2614)}
+.focusHead b{flex:1;font-size:17px}
+.names button[aria-pressed=true]{background:#2563c9;border-color:#2563c9;color:#fff}
+.names button[aria-pressed=true]::before{content:"✓ "}
+/* 새친구 */
+.nf{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}
+.nf .nm{font-size:17px;font-weight:700}
+.nf .meta{grid-column:1/-1;font-size:13px;color:var(--soft)}
+.nf input{grid-column:1/2;padding:8px 10px;font-size:15px}
+.nf .mini.ok{background:#1e8a4c;color:#fff}
+/* 첫 화면 공지 */
+.notice{position:relative;margin:4px 0 14px;padding:14px 44px 14px 16px;border-radius:18px;background:#fff8e1;color:#3a2a00;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.notice b{font-size:13px;color:#c2411f}
+.notice h4{margin:2px 0 0;font-size:18px;font-family:Jua,sans-serif;font-weight:400}
+.notice p{margin:4px 0 0;font-size:14px;white-space:pre-wrap}
+.notice .nx{position:absolute;right:6px;top:6px;border:0;background:none;font-size:18px;width:40px;height:40px;cursor:pointer;color:#8a6d2a}
+main:has(#teacher.inview) .notice{display:none}
+.post.pin{background:light-dark(#fff8e1,#2a2614);border-radius:12px;padding:12px}
+.roleBox{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.roleBox .chips{margin-top:0}
+.roleBox .chips button{min-height:36px;padding:4px 10px;font-size:13px}
 </style>
 </head>
 <body>
 <main>
+  <div class="notice" id="notice" hidden role="status"><b>📢 공지</b><h4 id="nTitle"></h4><p id="nBody"></p><button class="nx" type="button" id="nClose" aria-label="공지 닫기">✕</button></div>
   <!-- 로그인 화면 -->
   <section id="login">
     <div class="hero">
@@ -216,6 +252,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       <a class="tile" href="#attCard" data-view="attCard"><div><i style="background:#e3edff">✓</i><h3>출석 현황</h3></div><span>출석 도장 기록</span></a>
       <a class="tile" href="#talent" data-view="talent"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>달란트 · 칭찬 스티커</span></a>
       <a class="tile" href="#boardCard" data-view="boardCard"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>교회 게시판에 올리기</span></a>
+      <a class="tile" href="#nfCard" data-view="nfCard"><div><i style="background:#ffe4dc">🌱</i><h3>새친구 <span id="nfTileN" class="tileN"></span></h3></div><span>등록일 · 데려온 친구 · 정착</span></a>
       <a class="tile" href="#roster" data-view="roster"><div><i style="background:#dff5e3">♪</i><h3>전체 명단</h3></div><span>명단 · 비밀번호 관리</span></a>
       <a class="tile" href="#quizCard" data-view="quizCard"><div><i style="background:#efe3ff">📖</i><h3>암송 말씀</h3></div><span>이번 주 말씀 퀴즈</span></a>
       <a class="tile" href="#repCard" data-view="repCard"><div><i style="background:#ffe0e0">🚩</i><h3>신고 <span id="repTileN" class="tileN"></span></h3></div><span>신고된 글·그림 처리</span></a>
@@ -230,24 +267,22 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
     </a>
     <div class="card view" id="talent">
       <h3 style="font-size:24px">반별 달란트</h3>
-      <p class="hint" style="font-size:14px;margin-top:6px">① 학생을 눌러 고르고 ② 줄 항목을 눌러 모은 뒤 ③ 한 번에 주기를 눌러요. 숫자를 직접 넣어도 돼요.</p>
+      <p class="hint" style="font-size:14px;margin-top:6px">칸을 톡 누르면 체크돼요. 위의 항목 이름을 누르면 그 항목만 크게 보여서, 통과한 아이만 톡톡 누를 수 있어요. 다 하면 맨 아래 저장을 한 번 눌러요.</p>
+      <div class="hint" id="talScope" style="font-size:14px;font-weight:700;color:#2563c9"></div>
       <div class="chips" id="talChips"></div>
-      <div class="selbar"><button class="mini" type="button" id="selAll">반 전체 고르기</button><button class="mini" type="button" id="selNone">고른 것 비우기</button><span id="selCount"></span></div>
-      <div id="talBody"></div>
+      <div id="talFocus" hidden></div>
+      <div class="ttWrap" id="talWrap"><table class="tt" id="talTable"></table></div>
+      <p class="hint" id="talSwipe" style="text-align:center">표를 옆으로 밀면 항목이 더 있어요 ↔</p>
       <p class="empty" id="talEmpty">명단에 학생을 먼저 추가해 주세요.</p>
-      <div class="basket">
-        <h4>줄 항목 (눌러서 모으기)</h4>
-        <div class="items" id="talItems"></div>
-        <div class="addrow" style="grid-template-columns:minmax(0,1fr) 92px auto;margin-top:10px">
-          <input id="talReason" maxlength="30" placeholder="직접 쓰기 (예: 찬양 대회)" aria-label="직접 쓰는 이유">
-          <input id="talNum" type="number" inputmode="numeric" min="-100" max="100" placeholder="개수" aria-label="달란트 개수">
-          <button class="mini plus" type="button" id="talAdd">넣기</button>
-        </div>
-        <div class="chips" id="talBasket"></div>
-        <button class="go" type="button" id="talGive" style="margin-top:12px;width:100%" disabled>한 번에 주기</button>
+      <div class="addrow" style="grid-template-columns:minmax(0,1fr) 84px auto;margin-top:12px">
+        <input id="talReason" maxlength="12" placeholder="항목 더하기 (예: 찬양 대회)" aria-label="더할 항목 이름">
+        <input id="talNum" type="number" inputmode="numeric" min="-100" max="100" placeholder="개수" aria-label="달란트 개수">
+        <button class="mini plus" type="button" id="talAdd">더하기</button>
       </div>
+      <button class="go" type="button" id="talSave" disabled>체크한 칸이 없어요</button>
       <div class="basket stk">
         <h4>칭찬 스티커 (고른 학생 집 앞에 붙어요)</h4>
+        <div class="chips" id="stkWho"></div>
         <div class="chips" id="stkKinds"></div>
         <div class="addrow" style="grid-template-columns:minmax(0,1fr) auto;margin-top:8px">
           <input id="stkNote" maxlength="30" placeholder="한마디 (예: 말씀 암송 최고!)" aria-label="스티커 한마디">
@@ -257,6 +292,12 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
       <div class="msg" id="talMsg" role="status"></div>
       <h4 style="margin:22px 0 0;font-size:15px;color:#2563c9">최근 기록</h4>
       <ul class="list" id="talLog"></ul>
+    </div>
+    <div class="card view" id="nfCard">
+      <h3 style="font-size:24px">새친구 관리 <span id="nfCount" style="color:#d9472a"></span></h3>
+      <p class="hint" style="font-size:14px;margin-top:6px">새로 온 친구의 등록일, 데려온 친구, 정착 여부를 적어 두어요. "정착했어요"를 누르면 기존 아이로 바뀌어요.</p>
+      <div id="nfList"></div>
+      <div class="msg" id="nfMsg" role="status"></div>
     </div>
     <div class="card view" id="attCard">
       <h3 style="font-size:24px">출석 현황</h3>
@@ -294,7 +335,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
     </div>
     <div class="card view" id="boardCard">
       <h3 style="font-size:24px">선생님 게시판</h3>
-      <p class="hint" style="font-size:14px;margin-top:6px">여기 쓴 글은 마을 교회 안 게시판에 보여요. 학생은 교회 왼쪽 벽 게시판 앞에 가면 읽을 수 있어요.</p>
+      <p class="hint" style="font-size:14px;margin-top:6px">여기 쓴 글은 마을 교회 안 게시판에 보여요. 📌 "첫 화면 공지"를 누르면 앱 첫 화면과 마을에 들어갈 때 크게 보여요(한 번에 한 글만).</p>
       <input id="bTitle" maxlength="40" placeholder="제목 (예: 성탄 발표회 연습)" aria-label="게시판 제목" style="margin-top:10px">
       <textarea id="bBody" maxlength="1000" rows="3" placeholder="내용" aria-label="게시판 내용" style="margin-top:8px"></textarea>
       <button class="go small" type="button" id="bPost" style="margin-top:8px;width:100%">게시판에 올리기</button>
@@ -352,7 +393,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
     <div class="menu">
       <div class="tile"><div><i style="background:#e3edff">✓</i><h3>내 출석</h3></div><span class="big" id="myAtt">0번</span></div>
       <div class="tile"><div><i style="background:#fff3cc">★</i><h3>받은 달란트</h3></div><span class="big" id="myTal">0개</span></div>
-      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 보기</h3></div><span>곧 만들어요</span></div>
+      <div class="tile"><div><i style="background:#ffe4dc">✉</i><h3>공지 보기</h3></div><span id="myNotice">교회 게시판에서 봐요</span></div>
       <div class="tile"><div><i style="background:#dff5e3">✝</i><h3>이번 주 말씀</h3></div><span id="myVerse">교회 두루마리에서 퀴즈!</span></div>
     </div>
     <div class="card">
@@ -422,6 +463,15 @@ $('form').addEventListener('submit', async e => {
 
 function show(id) { for (const s of ['login', 'teacher', 'student']) $(s).hidden = s !== id; window.scrollTo(0, 0); }
 
+async function refreshMe() {
+  try {
+    const r = await rpc('teacher_me', { p_token: me.token });
+    if (!r) return;
+    me.tRole = r.is_admin ? 'head' : r.role || 'head'; me.tCls = r.classes || [];
+    $('tWho').textContent = me.name + ' ' + me.title + (me.isAdmin ? ' · 관리자' : me.tRole === 'homeroom' ? ' · 담임 ' + me.tCls.join(', ') : '');
+    drawTalent();
+  } catch (e) {}
+}
 function enterTeacher(token, name, isAdmin, title) {
   me = { role: 'teacher', token, name, isAdmin: !!isAdmin, title: title || '선생님' };
   saveSession(me);
@@ -433,6 +483,7 @@ function enterTeacher(token, name, isAdmin, title) {
   $('tWho').textContent = name + ' ' + me.title + (me.isAdmin ? ' · 관리자' : '');
   document.querySelector('#teacher .badge').textContent = me.title;
   if (me.isAdmin) loadAdmin();
+  refreshMe();
   loadStudents().then(loadTalents).then(() => loadAtt());
   loadBoard();
   loadQuiz();
@@ -454,8 +505,8 @@ async function loadAtt() {
       b.addEventListener('click', () => { attDay = d; loadAtt(); }); box.append(b);
     }
     const ids = new Set(r.ids || []), body = $('attBody'); body.textContent = '';
-    for (const c of classes()) {
-      const list = students.filter(s => clsOf(s) === c);
+    for (const c of classes(vis())) {
+      const list = vis().filter(s => clsOf(s) === c);
       const came = list.filter(s => ids.has(s.id));
       const h = el('h4', '', c + ' · ' + came.length + ' / ' + list.length + '명'); h.style.cssText = 'margin:14px 0 4px;font-size:15px;color:#2563c9'; body.append(h);
       body.append(el('p', '', came.length ? came.map(s => s.name).join(', ') : '아직 아무도 없어요'));
@@ -556,7 +607,9 @@ $('newOpen').addEventListener('click', () => { if (!pickCls) return say('먼저 
 let students = [], pickCls = '', viewCls = '', editing = null, sure = null;
 const NOCLS = '반 미정';
 const clsOf = s => s.cls || NOCLS;
-const classes = () => [...new Set(students.map(clsOf))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+const classes = (list = students) => [...new Set(list.map(clsOf))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+// 선생님이 볼 수 있는 학생 (담임은 맡은 반만 — 서버가 골라 줘요)
+const vis = () => (me && me.role === 'teacher' && flagsOk ? students.filter(s => flags[s.id]) : students);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 async function loadStudents() {
@@ -565,11 +618,11 @@ async function loadStudents() {
   if (error) { $('namesEmpty').textContent = $('sEmpty').textContent = '명단을 불러오지 못했어요.'; $('namesEmpty').hidden = $('sEmpty').hidden = false; return; }
   students = data.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   if (me && me.role === 'teacher') {
-    try { flags = Object.fromEntries((await rpc('teacher_students', { p_token: me.token })).map(f => [f.id, f])); } catch (e) {}
+    try { flags = Object.fromEntries((await rpc('teacher_students', { p_token: me.token })).map(f => [f.id, f])); flagsOk = true; } catch (e) {}
   }
-  drawPick(); drawRoster(); drawTalent();
+  drawPick(); drawRoster(); drawTalent(); drawNewFriends();
 }
-let flags = {};
+let flags = {}, flagsOk = false;
 
 function chips(box, list, cur, all, onPick) {
   box.textContent = '';
@@ -597,17 +650,17 @@ function drawPick() {
 }
 
 function drawRoster() {
-  const cl = classes();
+  const all = vis(), cl = classes(all);
   if (viewCls && !cl.includes(viewCls)) viewCls = '';
   $('clsList').textContent = '';
   for (const c of cl) if (c !== NOCLS) { const o = el('option'); o.value = c; $('clsList').append(o); }
   chips($('tChips'), cl, viewCls, true, v => { viewCls = v; drawRoster(); });
-  $('sCount').textContent = students.length ? students.length + '명' : '';
-  $('sEmpty').hidden = students.length > 0;
+  $('sCount').textContent = all.length ? all.length + '명' : '';
+  $('sEmpty').hidden = all.length > 0;
   const body = $('rosterBody'); body.textContent = '';
   for (const c of cl) {
     if (viewCls && c !== viewCls) continue;
-    const list = students.filter(s => clsOf(s) === c);
+    const list = all.filter(s => clsOf(s) === c);
     const g = el('div', 'grp'); g.append(el('h4', '', c + ' · ' + list.length + '명'));
     for (const s of list) g.append(rowFor(s));
     body.append(g);
@@ -691,11 +744,11 @@ function logout() {
   if (me && me.role === 'teacher' && sb) sb.rpc('teacher_logout', { p_token: me.token }).then(() => {}, () => {});
   if (me && me.role === 'student' && me.token && sb) sb.rpc('student_logout', { p_token: me.token }).then(() => {}, () => {});
   me = null; saveSession(null);
-  editing = null; sure = null; mode = 'login'; flags = {};
+  editing = null; sure = null; mode = 'login'; flags = {}; flagsOk = false; grid = {}; focusCol = -1;
   show('login'); render(); pwShow(null); loadStudents();
 }
 // 관리 메뉴: 누르면 그 내용만 있는 화면으로 (뒤로 가기 버튼도 돼요)
-const VIEWS = ['talent', 'attCard', 'quizCard', 'repCard', 'lockCard', 'boardCard', 'admin', 'roster'];
+const VIEWS = ['talent', 'nfCard', 'attCard', 'quizCard', 'repCard', 'lockCard', 'boardCard', 'admin', 'roster'];
 function tView(id) {
   if (id === 'admin' && !(me && me.isAdmin)) id = '';
   const ok = VIEWS.includes(id);
@@ -718,83 +771,109 @@ async function loadTalents() {
   if (error) { tSay('달란트 기록을 불러오지 못했어요.'); return; }
   logs = data; drawTalent(); drawMyTalent();
 }
-// 고른 학생 + 모은 항목 → 한 번에 주기
-const TAL_ITEMS = [['출석', 1], ['성경 암송', 2], ['예배 태도', 1], ['헌금', 1], ['큐티', 1], ['찬양', 1], ['전도', 3], ['친구 데려오기', 3], ['봉사', 2], ['칭찬', 1]];
-let sel = new Set(), basket = [];
-function drawBasket() {
-  const box = $('talBasket'); box.textContent = '';
-  basket.forEach(([n, a], i) => {
-    const b = el('button', '', n + ' ' + (a > 0 ? '+' : '') + a + ' ✕'); b.type = 'button'; b.title = '빼기';
-    b.addEventListener('click', () => { basket.splice(i, 1); drawBasket(); }); box.append(b);
-  });
-  const sum = basket.reduce((x, [, a]) => x + a, 0);
-  $('selCount').textContent = sel.size ? sel.size + '명 골랐어요' : '';
-  $('talGive').disabled = !sel.size || !basket.length || sum === 0;
-  $('talGive').textContent = !sel.size ? '학생을 먼저 골라 주세요' : !basket.length ? '줄 항목을 골라 주세요' : sel.size + '명에게 ★ ' + (sum > 0 ? '+' : '') + sum + '개 한 번에 주기';
-}
-function basketReason() {
-  const cnt = {}; for (const [n] of basket) cnt[n] = (cnt[n] || 0) + 1;
-  let r = Object.entries(cnt).map(([n, k]) => n + (k > 1 ? '×' + k : '')).join('+');
-  return r.length > 30 ? r.slice(0, 29) + '…' : r;
+// 달란트 표: 아이 = 세로, 항목 = 가로. 칸을 톡 누르고 저장 한 번.
+const TAL_ITEMS = [['출석', 1], ['성경', 1], ['암송', 2], ['예배 태도', 1], ['헌금', 1], ['큐티', 1], ['찬양', 1], ['전도', 3], ['친구 데려오기', 3], ['봉사', 2], ['칭찬', 1]];
+let cols = TAL_ITEMS.map(([n, a]) => ({ n, a })), grid = {}, focusCol = -1, stkSel = new Set();
+const cellOn = (id, c) => !!(grid[id] && grid[id][c]);
+const rowSum = id => cols.reduce((x, c, i) => x + (cellOn(id, i) ? c.a : 0), 0);
+const rowReason = id => { const r = cols.filter((c, i) => cellOn(id, i)).map(c => c.n).join('+'); return r.length > 30 ? r.slice(0, 29) + '…' : r; };
+function toggleCell(id, c) { grid[id] = grid[id] || {}; grid[id][c] = !grid[id][c]; drawTalent(); }
+function pending() { return Object.keys(grid).filter(id => rowSum(id) !== 0 && students.some(s => s.id === id)); }
+function drawSave() {
+  const ids = pending(), sum = ids.reduce((x, id) => x + rowSum(id), 0);
+  $('talSave').disabled = !ids.length;
+  $('talSave').textContent = ids.length ? '저장하기 (' + ids.length + '명 · ★ ' + (sum > 0 ? '+' : '') + sum + '개)' : '체크한 칸이 없어요';
 }
 $('talAdd').addEventListener('click', () => {
-  const n = parseInt($('talNum').value, 10);
+  const n = parseInt($('talNum').value, 10), name = clean($('talReason').value);
+  if (!name) return tSay('더할 항목 이름을 적어 주세요.');
   if (!n || Math.abs(n) > 100) return tSay('개수를 숫자로 넣어 주세요. (-100 ~ 100)');
-  basket.push([clean($('talReason').value) || '달란트', n]); $('talNum').value = ''; $('talReason').value = ''; tSay(''); drawBasket();
+  cols.push({ n: name, a: n }); $('talNum').value = ''; $('talReason').value = '';
+  tSay(name + ' 항목을 표 끝에 더했어요. 칸을 눌러 체크해요.', true); drawTalent();
+  const w = $('talWrap'); w.scrollLeft = w.scrollWidth;
 });
-$('talGive').addEventListener('click', async () => {
-  const sum = basket.reduce((x, [, a]) => x + a, 0);
-  if (!sel.size || !sum) return;
-  if (Math.abs(sum) > 100) return tSay('한 번에 100개까지 줄 수 있어요.');
-  const b = $('talGive'); b.disabled = true;
+$('talSave').addEventListener('click', async () => {
+  const ids = pending();
+  if (!ids.length) return;
+  const bad = ids.find(id => Math.abs(rowSum(id)) > 100);
+  if (bad) return tSay('한 사람에게 한 번에 100개까지 줄 수 있어요.');
+  const b = $('talSave'); b.disabled = true;
   try {
-    const ids = [...sel];
-    await rpc('talent_add', { p_token: me.token, p_student_ids: ids, p_amount: sum, p_reason: basketReason() });
-    const who = ids.length === 1 ? (students.find(s => s.id === ids[0]) || {}).name + ' 학생' : ids.length + '명';
-    tSay(who + '에게 달란트 ' + (sum > 0 ? '+' : '') + sum + '개를 줬어요! (' + basketReason() + ')', true);
-    basket = []; sel.clear();
+    const n = await rpc('talent_add_many', { p_token: me.token, p_rows: ids.map(id => ({ id, amount: rowSum(id), reason: rowReason(id) })) });
+    const sum = ids.reduce((x, id) => x + rowSum(id), 0);
+    grid = {}; focusCol = -1;
+    tSay(n + '명에게 달란트 ★ ' + (sum > 0 ? '+' : '') + sum + '개를 줬어요!', true);
     await loadTalents();
   } catch (e) { tSay(e.message); if (/다시 로그인/.test(e.message)) logout(); }
-  drawBasket();
+  drawSave();
 });
-$('selAll').addEventListener('click', () => { for (const s of students.filter(s => clsOf(s) === talCls)) sel.add(s.id); drawTalent(); });
-$('selNone').addEventListener('click', () => { sel.clear(); basket = []; drawTalent(); });
 // 칭찬 스티커
 const STK = [['star', '⭐ 별'], ['heart', '❤️ 하트'], ['pray', '🙏 기도'], ['bible', '📖 말씀'], ['smile', '😊 웃음'], ['crown', '👑 왕관']];
 let stkKind = 'star';
 function drawStk() { chips($('stkKinds'), STK.map(x => x[0]), stkKind, false, v => { stkKind = v; drawStk(); }); $('stkKinds').querySelectorAll('button').forEach((b, i) => (b.textContent = STK[i][1])); }
 $('stkGive').addEventListener('click', async () => {
-  if (!sel.size) return tSay('스티커를 줄 학생을 먼저 골라 주세요.');
+  if (!stkSel.size) return tSay('스티커를 줄 학생을 먼저 골라 주세요.');
   const b = $('stkGive'); b.disabled = true;
-  try { const n = await rpc('sticker_give', { p_token: me.token, p_ids: [...sel], p_kind: stkKind, p_note: clean($('stkNote').value) }); $('stkNote').value = ''; tSay(n + '명에게 칭찬 스티커를 붙였어요! ⭐', true); }
+  try { const n = await rpc('sticker_give', { p_token: me.token, p_ids: [...stkSel], p_kind: stkKind, p_note: clean($('stkNote').value) }); $('stkNote').value = ''; stkSel.clear(); drawTalent(); tSay(n + '명에게 칭찬 스티커를 붙였어요! ⭐', true); }
   catch (e) { tSay(e.message); }
   b.disabled = false;
 });
 function drawTalent() {
   if (!me || me.role !== 'teacher') return;
-  const cl = classes();
+  const list0 = vis(), cl = classes(list0);
   if (!cl.includes(talCls)) talCls = cl[0] || '';
-  chips($('talChips'), cl, talCls, false, v => { talCls = v; sel.clear(); drawTalent(); });
-  const t = totals(), body = $('talBody'); body.textContent = '';
-  const list = students.filter(s => clsOf(s) === talCls);
-  $('talEmpty').hidden = students.length > 0;
+  chips($('talChips'), cl, talCls, false, v => { talCls = v; focusCol = -1; drawTalent(); });
+  $('talScope').textContent = me.tRole === 'homeroom' ? '담임: ' + ((me.tCls || []).join(', ') || '맡은 반 없음') + ' 학생만 보여요' : '';
+  const t = totals(), list = list0.filter(s => clsOf(s) === talCls);
+  $('talEmpty').hidden = list0.length > 0;
+  // 항목 하나만 크게 (통과한 아이만 톡톡)
+  const fb = $('talFocus'); fb.textContent = '';
+  fb.hidden = focusCol < 0; $('talWrap').hidden = $('talSwipe').hidden = focusCol >= 0 || !list.length;
+  if (focusCol >= 0) {
+    const c = cols[focusCol], head = el('div', 'focusHead');
+    head.append(el('b', '', c.n + ' ★' + (c.a > 0 ? '+' : '') + c.a + ' · 통과한 아이를 눌러요'));
+    const back = el('button', 'mini save', '표로 돌아가기'); back.type = 'button';
+    back.addEventListener('click', () => { focusCol = -1; drawTalent(); });
+    head.append(back); fb.append(head);
+    const g = el('div', 'names');
+    for (const s of list) {
+      const b = el('button', '', s.name); b.type = 'button'; b.setAttribute('aria-pressed', cellOn(s.id, focusCol));
+      b.addEventListener('click', () => toggleCell(s.id, focusCol)); g.append(b);
+    }
+    const all = el('button', 'mini', '모두 체크'); all.type = 'button'; all.style.marginTop = '10px';
+    all.addEventListener('click', () => { for (const s of list) { grid[s.id] = grid[s.id] || {}; grid[s.id][focusCol] = true; } drawTalent(); });
+    fb.append(g, all);
+  }
+  const tb = $('talTable'), keep = $('talWrap').scrollLeft; tb.textContent = '';
+  const hr = el('tr'); hr.append(el('th', '', '이름'));
+  cols.forEach((c, i) => {
+    const th = el('th'), b = el('button', 'colh', c.n); b.type = 'button'; b.title = c.n + '만 크게 보기';
+    b.append(el('b', '', (c.a > 0 ? '+' : '') + c.a));
+    b.addEventListener('click', () => { focusCol = i; drawTalent(); scrollTo(0, 0); });
+    th.append(b); hr.append(th);
+  });
+  hr.append(el('th', 'sum', '합계'));
+  const thead = el('thead'); thead.append(hr); tb.append(thead);
+  const tbody = el('tbody');
   for (const s of list) {
-    const r = el('div', 'tal pick' + (sel.has(s.id) ? ' on' : '')); r.setAttribute('role', 'checkbox'); r.setAttribute('aria-checked', sel.has(s.id)); r.tabIndex = 0;
+    const tr = el('tr'), td0 = el('td'), nm = el('span', 'nm', s.name);
     const g = (flags[s.id] || {}).grade;
-    const nm = el('span', 'nm', s.name); if (g) nm.append(' ', el('span', 'gr', g));
-    r.append(el('span', 'ck', sel.has(s.id) ? '✓' : ''), nm, el('span', 'sum', (t[s.id] || 0) + '개'));
-    const tog = () => { if (sel.has(s.id)) sel.delete(s.id); else sel.add(s.id); drawTalent(); };
-    r.addEventListener('click', tog); r.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tog(); } });
-    body.append(r);
+    nm.append(el('small', '', (g ? g + ' · ' : '') + '누적 ' + (t[s.id] || 0)));
+    td0.append(nm); tr.append(td0);
+    cols.forEach((c, i) => {
+      const td = el('td'), b = el('button', 'cell', cellOn(s.id, i) ? '✓' : ''); b.type = 'button';
+      b.setAttribute('aria-pressed', cellOn(s.id, i)); b.setAttribute('aria-label', s.name + ' ' + c.n);
+      b.addEventListener('click', () => toggleCell(s.id, i)); td.append(b); tr.append(td);
+    });
+    const sum = rowSum(s.id); tr.append(el('td', 'sum', sum ? (sum > 0 ? '+' : '') + sum : '·'));
+    tbody.append(tr);
   }
-  const items = $('talItems');
-  if (!items.childElementCount) for (const [n, a] of TAL_ITEMS) {
-    const b = el('button', '', n); b.type = 'button'; b.append(el('b', '', '+' + a));
-    b.addEventListener('click', () => { basket.push([n, a]); drawBasket(); }); items.append(b);
-  }
-  drawBasket(); drawStk();
+  tb.append(tbody); $('talWrap').scrollLeft = keep;
+  drawSave(); drawStk();
+  const sw = $('stkWho'); sw.textContent = '';
+  for (const s of list) { const b = el('button', '', s.name); b.type = 'button'; b.setAttribute('aria-pressed', stkSel.has(s.id)); b.addEventListener('click', () => { stkSel.has(s.id) ? stkSel.delete(s.id) : stkSel.add(s.id); drawTalent(); }); sw.append(b); }
   const ul = $('talLog'); ul.textContent = '';
-  const names = Object.fromEntries(students.map(s => [s.id, s.name]));
+  const names = Object.fromEntries(list0.map(s => [s.id, s.name]));
   for (const l of logs.filter(l => names[l.student_id]).slice(0, 15)) {
     const li = el('li');
     const left = el('span', '', fmtDate(l.created_at) + ' ' + names[l.student_id] + ' ' + (l.amount > 0 ? '+' : '') + l.amount + (l.reason ? ' · ' + l.reason : ''));
@@ -806,6 +885,39 @@ function drawTalent() {
     });
     li.append(left, x); ul.append(li);
   }
+}
+// 새친구 관리
+function drawNewFriends() {
+  if (!me || me.role !== 'teacher') return;
+  const list = vis().map(s => ({ s, f: flags[s.id] || {} })).filter(({ f }) => f.is_new || f.settled || f.brought_by)
+    .sort((a, b) => (b.f.created_at || '').localeCompare(a.f.created_at || ''));
+  const wait = list.filter(x => !x.f.settled), done = list.filter(x => x.f.settled);
+  $('nfCount').textContent = wait.length ? wait.length + '명' : ''; $('nfTileN').textContent = wait.length || '';
+  const box = $('nfList'); box.textContent = '';
+  if (!list.length) { box.append(el('p', 'empty', '새친구가 없어요. 학생이 직접 가입하거나, 명단에서 "새친구로"를 누르면 여기에 보여요.')); return; }
+  const sec = (title, arr) => {
+    if (!arr.length) return;
+    const h = el('h4', '', title + ' · ' + arr.length + '명'); h.style.cssText = 'margin:16px 0 2px;font-size:15px;color:#2563c9'; box.append(h);
+    for (const { s, f } of arr) {
+      const r = el('div', 'nf');
+      const nm = el('span', 'nm', s.name); nm.append(el('span', 'tag ' + (f.settled ? 'old' : 'new'), f.settled ? '정착 ✓' : '새친구'));
+      const btn = el('button', 'mini' + (f.settled ? '' : ' ok'), f.settled ? '정착 취소' : '정착했어요 ✓'); btn.type = 'button';
+      const meta = el('span', 'meta', clsOf(s) + (f.grade ? ' · ' + f.grade : '') + (f.created_at ? ' · 등록 ' + fmtDate(f.created_at) + ' (' + Math.max(0, Math.floor((Date.now() - new Date(f.created_at)) / 6048e5)) + '주 전)' : ''));
+      const inp = el('input'); inp.maxLength = 20; inp.placeholder = '데려온 친구 이름'; inp.value = f.brought_by || ''; inp.setAttribute('aria-label', s.name + ' 데려온 친구');
+      const sv = el('button', 'mini', '저장'); sv.type = 'button';
+      const save = async (settled) => {
+        try {
+          await rpc('teacher_newfriend_set', { p_token: me.token, p_id: s.id, p_brought: clean(inp.value), p_settled: settled });
+          if (settled === false) await rpc('student_set_new', { p_token: me.token, p_id: s.id, p_new: true });
+          $('nfMsg').textContent = s.name + ' 정보를 저장했어요.'; $('nfMsg').className = 'msg ok'; await loadStudents();
+        } catch (e) { $('nfMsg').textContent = e.message; $('nfMsg').className = 'msg'; }
+      };
+      sv.addEventListener('click', () => save(null)); inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(null); });
+      btn.addEventListener('click', () => save(!f.settled));
+      r.append(nm, btn, meta, inp, sv); box.append(r);
+    }
+  };
+  sec('정착 중', wait); sec('정착했어요', done);
 }
 // 신고된 글·그림
 const REP_KIND = { guestbook: '방명록', doodle: '낙서 그림', prayer: '기도 쪽지' };
@@ -880,18 +992,24 @@ function drawMyTalent() {
 // 마을 게시판 (선생님만 쓰기)
 function bSay(t, ok) { $('bMsg').textContent = t; $('bMsg').className = 'msg' + (ok ? ' ok' : ''); }
 async function loadBoard() {
-  const { data, error } = await sb.from('board_posts').select('id,author,title,body,created_at').order('created_at', { ascending: false }).limit(30);
+  const { data, error } = await sb.from('board_posts').select('id,author,title,body,created_at,pinned').order('created_at', { ascending: false }).limit(30);
   const box = $('bList'); box.textContent = '';
   if (error) { bSay('게시판을 불러오지 못했어요.'); return; }
   if (!data.length) box.append(el('p', 'empty', '아직 올린 글이 없어요.'));
   for (const p of data) {
-    const d = el('div', 'post');
+    const d = el('div', 'post' + (p.pinned ? ' pin' : ''));
     const x = el('button', 'x', '지우기'); x.type = 'button'; x.style.float = 'right';
+    const pin = el('button', 'mini' + (p.pinned ? ' save' : ''), p.pinned ? '📌 첫 화면 공지 내리기' : '📌 첫 화면 공지로'); pin.type = 'button'; pin.style.cssText = 'float:right;margin-left:6px;min-height:34px';
+    pin.addEventListener('click', async () => {
+      pin.disabled = true;
+      try { await rpc('board_pin', { p_token: me.token, p_id: p.id, p_on: !p.pinned }); bSay(p.pinned ? '첫 화면 공지를 내렸어요.' : '첫 화면 공지로 올렸어요. 앱 첫 화면과 마을에 들어갈 때 보여요.', true); loadBoard(); loadNotice(); }
+      catch (e) { bSay(e.message); pin.disabled = false; }
+    });
     x.addEventListener('click', async () => {
       if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = '정말 지우기'; return; }
       try { await rpc('board_delete', { p_token: me.token, p_id: p.id }); bSay('글을 지웠어요.', true); loadBoard(); } catch (e) { bSay(e.message); }
     });
-    d.append(x, el('h4', '', p.title), el('small', '', fmtDate(p.created_at) + ' · ' + p.author));
+    d.append(x, pin, el('h4', '', (p.pinned ? '📌 ' : '') + p.title), el('small', '', fmtDate(p.created_at) + ' · ' + p.author));
     d.lastChild.style.color = 'var(--soft)';
     if (p.body) d.append(el('p', '', p.body));
     box.append(d);
@@ -908,6 +1026,18 @@ $('bPost').addEventListener('click', async () => {
 // 안드로이드 휴대폰 브라우저면 앱 내려받기 링크
 if (/Android/i.test(navigator.userAgent) && !/SundaySchoolApp/.test(navigator.userAgent)) { $('apkNote').hidden = false; $('pwaNote').hidden = true; }
 if (/SundaySchoolApp/.test(navigator.userAgent)) $('pwaNote').hidden = true;
+
+// 첫 화면 공지 (게시판에서 📌 한 글)
+async function loadNotice() {
+  let n = null;
+  try { n = await rpc('notice_now', {}); } catch (e) {}
+  let hide = null; try { hide = localStorage.getItem('notice.hide'); } catch (e) {}
+  $('notice').hidden = !n || hide === n.id;
+  if (n) { $('nTitle').textContent = n.title; $('nBody').textContent = n.body || ''; $('nBody').hidden = !n.body; }
+  $('myNotice').textContent = n ? n.title : '교회 게시판에서 봐요';
+  $('notice').dataset.id = n ? n.id : '';
+}
+$('nClose').addEventListener('click', () => { try { localStorage.setItem('notice.hide', $('notice').dataset.id); } catch (e) {} $('notice').hidden = true; });
 
 // 관리자
 let tSure = null, tReset = null;
@@ -931,6 +1061,24 @@ function drawTeachers(list) {
     sel.value = t.title || '선생님';
     sel.addEventListener('change', () => admAct(() => rpc('admin_set_title', { p_token: me.token, p_id: t.id, p_title: sel.value }), t.name + ' 님 직분을 ' + sel.value + '(으)로 바꿨어요.', () => { if (self) { me.title = sel.value; saveSession(me); enterTeacher(me.token, me.name, me.isAdmin, me.title); } }));
     r.append(sel);
+    // 권한: 부장(전체) / 담임(맡은 반만)
+    const rb = el('div', 'roleBox'), rs = el('select', 'mini'); rs.setAttribute('aria-label', t.name + ' 권한');
+    for (const [v, l] of [['head', '전체 관리 (부장)'], ['homeroom', '담임 (맡은 반만)']]) { const o = el('option', '', l); o.value = v; rs.append(o); }
+    rs.value = t.role || 'head';
+    const tcls = t.classes || [];
+    const setRole = (role, cls) => admAct(() => rpc('admin_set_role', { p_token: me.token, p_id: t.id, p_role: role, p_classes: cls }), t.name + ' 선생님 권한을 바꿨어요.', () => { if (self) refreshMe(); });
+    rs.addEventListener('change', () => setRole(rs.value, tcls));
+    rb.append(rs);
+    if ((t.role || 'head') === 'homeroom') {
+      const cc = el('div', 'chips');
+      for (const c of classes()) {
+        const b = el('button', '', c); b.type = 'button'; b.setAttribute('aria-pressed', tcls.includes(c));
+        b.addEventListener('click', () => setRole('homeroom', tcls.includes(c) ? tcls.filter(x => x !== c) : [...tcls, c]));
+        cc.append(b);
+      }
+      rb.append(el('span', 'hint', t.is_admin ? '관리자는 늘 전체를 봐요.' : tcls.length ? '맡은 반:' : '맡은 반을 눌러 골라요'), cc);
+    }
+    r.append(rb);
     if (tReset === t.id) {
       const pw = el('input'); pw.type = 'password'; pw.placeholder = '새 비밀번호 (4자 이상)'; pw.maxLength = 30; pw.setAttribute('aria-label', t.name + ' 새 비밀번호');
       const ok = el('button', 'mini save', '저장'), no = el('button', 'mini', '취소'); ok.type = no.type = 'button';
@@ -980,6 +1128,7 @@ render();
   if (!window.supabase || !cfg.supabaseUrl || !cfg.supabaseKey) { $('conn').textContent = '저장소 설정이 아직 안 됐어요.'; return; }
   sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } });
   $('conn').textContent = '';
+  loadNotice();
   await loadStudents();
   const saved = loadSession();
   try {

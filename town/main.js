@@ -3,16 +3,18 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import nipplejs from 'nipplejs';
 import { createSheep, ACC_INFO, SLOT_NAMES, WOOL_COLORS, BAG_COLORS } from './sheep.js';
-import { makeProp, VILLAGE_ITEMS, ITEM } from './props.js';
+import { makeProp, VILLAGE_ITEMS, ITEM, THEMES, ITEM_THEME } from './props.js';
+import { createPet } from './pets.js';
+import { eventNow, createBigTree, ORN_KINDS, ornament, eggSpots, easterEgg } from './events.js';
 import { buildWorld, bake, GRID, cellCenter, cellAt, BOUNDS, SPOTS, STICKERS, stickerIcon } from './world.js';
 import { buildChurchHall } from './church.js';
-import { buildHouse, COLORS, PATTERNS, FURNITURE, DEFAULT_HOUSE, patternCss, HOUSE_ITEMS, HITEM, HOUSE_MODELS, HGRID } from './house.js';
+import { model as houseModel, buildHouse, COLORS, PATTERNS, FURNITURE, DEFAULT_HOUSE, patternCss, HOUSE_ITEMS, HITEM, HOUSE_MODELS, HGRID } from './house.js';
 import { createPastor, freshGreeting, callName } from './pastor.js';
 import { SEASONS, PALETTE, SEASON_NAME, applySeasonVisibility, createFall } from './season.js';
 import { createPresence } from './presence.js';
 import { cozify } from './cozy.js';
 import { preload, VILLAGE_MODELS, model } from './assets.js';
-import { sfx, unlock as unlockSound, cycleMode, modeIcon, modeText, getMode } from './sound.js';
+import { sfx, unlock as unlockSound, cycleMode, modeIcon, modeText, getMode, pauseAll, resumeAll } from './sound.js';
 import { verseOfDay } from './verses.js';
 import { doodlePad } from './doodle.js';
 
@@ -152,6 +154,7 @@ async function loadPrices() {
   const [a, b] = await Promise.all([sb.from('village_shop').select('item,price'), sb.from('avatar_shop').select('item,slot,price')]);
   if (!a.error) for (const r of a.data) S.prices.village[r.item] = r.price;
   if (!b.error) for (const r of b.data) S.prices.avatar[r.item] = r.price;
+  S.pricesLoaded = !a.error && !b.error && a.data.length > 0;
 }
 async function loadBoard() {
   const { data, error } = await sb.from('board_posts').select('id,author,title,body,created_at').order('created_at', { ascending: false }).limit(40);
@@ -207,7 +210,7 @@ async function enterVillage(ownerId) {
   drawHeart();
   updateHud();
   // 주인 양
-  if (ownerSheep) { scene.remove(ownerSheep.group); ownerSheep = null; }
+  if (ownerSheep) { scene.remove(ownerSheep.group); ownerSheep.dispose(); ownerSheep = null; }
   if (!isMine()) {
     const av = r.avatar || {};
     ownerSheep = createSheep(THREE, { gender: av.gender, look: av.look || {}, name: ownerLabel(o) });
@@ -216,6 +219,8 @@ async function enterVillage(ownerId) {
   }
   rebuildItems();
   itemCol = itemColliders();
+  if (!isMine()) rpc('town_visit', { p_token: T, p_owner: ownerId }).catch(() => {});
+  setupEggs();
   // 입구에서 시작
   room = 'village'; others.clear();
   placeAt(SPOTS.spawn[0], SPOTS.spawn[1], Math.PI);
@@ -282,8 +287,11 @@ function updateHud() {
   $('visitBar').hidden = !v || mine;
   $('bHeart').hidden = !v;
   $('bOut').hidden = v;
-  $('side').hidden = !(mine && (v || room === 'house'));
+  $('side').hidden = !((mine && (v || room === 'house')) || room === 'church');
   for (const id of ['bShop', 'bCloset', 'bEdit', 'bSeason']) $(id).hidden = !v;
+  $('bMission').hidden = !(v && mine);
+  $('bPraise').hidden = room !== 'church';
+  const ev = EVT; $('bEvent').hidden = !(v && ev); if (ev) $('bEvent').firstChild.textContent = ev.icon;
   $('bDeco').hidden = room !== 'house';
   $('bFurn').hidden = room !== 'house';
   if (room === 'church') $('title').textContent = '⛪ 교회' + (others.size ? ' · 친구 ' + others.size + '명' : '');
@@ -471,6 +479,7 @@ function checkPrompt() {
     else if (near(SPOTS.stickers, 1.9)) setPrompt('stickers');
     else if (ownerSheep && near(SPOTS.owner, 2.2)) setPrompt('hello');
     else if (near(SPOTS.prayer, 3.2)) setPrompt('prayer');
+    else if (xmasTree && near(XMAS_SPOT, 4.3)) setPrompt('xmas');
     else setPrompt(null);
   } else if (room === 'church') {
     const sp = hall.spots;
@@ -503,7 +512,7 @@ function setPrompt(k) {
     hello: '👋 인사하기', church: '⛪ 교회 들어가기',
     house: isMine() ? '🏠 우리 집 들어가기' : '🏠 ' + (S.viewOwner ? ownerLabel(S.viewOwner) : '') + '의 집 구경하기',
     exit: '🚪 마을로 나가기', pastor: '👋 전도사님께 인사하기', stamp: '✅ 출석 도장 찍기', quiz: '📜 말씀 퀴즈',
-    prayer: '🙏 기도 나무', stickers: '⭐ 칭찬 스티커' + (S.stickers.length ? ' (' + S.stickers.length + ')' : ''), rank: '🏆 우리 반 순위표',
+    prayer: '🙏 기도 나무', xmas: '🎄 트리에 장식 달기', stickers: '⭐ 칭찬 스티커' + (S.stickers.length ? ' (' + S.stickers.length + ')' : ''), rank: '🏆 우리 반 순위표',
     sit: nearSeat(1.1) && nearSeat(1.1).y < 0.3 ? '🟣 방석에 앉기' : '🪑 의자에 앉기', stand: '🙋 일어나기',
   };
   if (k && k.startsWith('doodle')) { const d = S.doodles[+k.slice(6)]; b.textContent = d ? '🖼️ ' + d.writer_name + '의 그림 보기' : '🖍️ 빈 액자에 그림 그리기'; return; }
@@ -523,6 +532,7 @@ $('prompt').addEventListener('click', () => {
   else if (k === 'stand') standUp();
   else if (k === 'prayer') openPrayer();
   else if (k === 'stickers') openStickers();
+  else if (k === 'xmas') openXmas();
   else if (k === 'rank') openRanking();
   else if (k && k.startsWith('doodle')) openDoodle(+k.slice(6));
   else if (k === 'hello' && ownerSheep) {
@@ -771,6 +781,39 @@ $('eHappy').addEventListener('click', () => doEmote('happy'));
 $('eWave').addEventListener('click', () => doEmote('wave'));
 $('ePray').addEventListener('click', () => doEmote('pray'));
 $('eCry').addEventListener('click', () => doEmote('cry'));
+// 머리 위 이모티콘 (하트·물음표·박수…)
+$('eMore').addEventListener('click', () => { const h = !$('emoPop').hidden; $('emoPop').hidden = h; $('eMore').classList.toggle('on', !h); });
+document.querySelectorAll('#emoPop [data-pop]').forEach((b) => b.addEventListener('click', () => {
+  const ic = b.dataset.pop; me.pop(ic); sfx.pop();
+  if (ic === '👏') me.emote('happy', 1.4);
+  if (room === 'church') presence.emote('pop', ic);
+  $('emoPop').hidden = true; $('eMore').classList.remove('on');
+}));
+// ───────── 함께 찬양 (교회) ─────────
+// 누르면 내 양이 춤추며 찬양하고, 교회에 있는 친구들에게도 보여요. 2명 이상이 같이 하면 "다 같이 찬양" 효과!
+const praisers = new Map(); // id → 끝나는 시간
+let praiseUntil = 0, praiseBig = 0;
+function praiseCount() { const now = performance.now(); let n = now < praiseUntil ? 1 : 0; for (const [id, t] of praisers) { if (t > now && others.has(id)) n++; else if (t <= now) praisers.delete(id); } return n; }
+function checkPraiseTogether() {
+  const n = praiseCount();
+  if (n >= 2 && performance.now() > praiseBig) {
+    praiseBig = performance.now() + 7000;
+    showFx('🎶', '다 같이 찬양해요! (' + n + '명)', 2600); sfx.praise(true);
+    pastor.wave(); pastor.say('할렐루야! 🎶');
+  }
+}
+$('bPraise').addEventListener('click', () => {
+  if (room !== 'church') return;
+  if (me.sitting) standUp(true);
+  praiseUntil = performance.now() + 6500;
+  me.dance(6.5); sfx.praise(false);
+  const songs = ['🎵 하나님은 사랑이야~', '🎶 할렐루야!', '🎵 기뻐하며 찬양해!', '🎶 예수님 사랑해요'];
+  me.say(songs[Math.floor(Math.random() * songs.length)], 3);
+  for (let i = 0; i < 4; i++) setTimeout(() => me.pop(i % 2 ? '🎶' : '🎵', 1.6), i * 1400);
+  presence.emote('dance', '');
+  checkPraiseTogether();
+  if (tut) tutDone('praise');
+});
 
 // ───────── 시트(창) ─────────
 let sheetOpen = null, sheetOnClose = null, sheetLocked = false;
@@ -817,7 +860,9 @@ function thumbOf(kind, key) {
   thumbSetup();
   let obj;
   if (kind === 'item') obj = makeProp(THREE, key);
-  else if (kind === 'hitem') obj = model(HITEM[key].model, { s: HITEM[key].s });
+  else if (kind === 'hitem') obj = houseModel(HITEM[key].model, { s: HITEM[key].s });
+  else if (kind === 'pet') obj = createPet(THREE, key).group;
+  else if (kind === 'orn') { obj = ornament(THREE, key); obj.scale.setScalar(3); }
   else {
     if (!thumbSheep) thumbSheep = createSheep(THREE, {});
     const slot = ACC_INFO[key] ? ACC_INFO[key][0] : 'wool';
@@ -842,22 +887,25 @@ function thumbOf(kind, key) {
 }
 
 // ───────── 상점 ─────────
-let shopTab = 'item';
+let shopTab = 'item', shopTheme = 'all';
+const SHOP_TAB_OF = { wool: 'wool', body: 'body', pet: 'pet' };
 function openShop(tab) {
   if (tab) shopTab = tab;
   openSheet('달란트 상점', (body) => {
     const head = el('div'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px';
     head.append(el('span', 'jua', S.balance == null ? '선생님은 달란트 무제한이에요' : '남은 달란트 ★ ' + S.balance));
     head.firstChild.style.fontSize = '18px';
-    body.append(head, tabsEl([['item', '마을 물건'], ['acc', '꾸미기'], ['wool', '털 염색']], shopTab, (k) => { shopTab = k; openShop(); }));
+    body.append(head, tabsEl([['item', '마을 물건'], ['acc', '꾸미기'], ['body', '옷'], ['pet', '펫'], ['wool', '털 염색']], shopTab, (k) => { shopTab = k; openShop(); }));
+    if (shopTab === 'item') body.append(tabsEl(THEMES.map(([k, n]) => [k, n]), shopTheme, (k) => { shopTheme = k; openShop(); }));
     const msg = el('div', 'msg'); body.append(msg);
     const grid = el('div', 'grid'); body.append(grid);
+    const slotsOf = { acc: ['hat', 'neck', 'eyes', 'back'], body: ['body'], pet: ['pet'], wool: ['wool'] }[shopTab] || [];
     const entries = shopTab === 'item'
-      ? VILLAGE_ITEMS.map(([k, n]) => ({ kind: 'item', key: k, name: n, price: S.prices.village[k] ?? ITEM[k].price }))
-      : Object.entries(ACC_INFO).filter(([, [slot]]) => (shopTab === 'wool') === (slot === 'wool')).map(([k, [slot, n]]) => ({ kind: 'acc', key: k, name: n, price: S.prices.avatar[k] ?? 0, slot }));
+      ? VILLAGE_ITEMS.filter(([k]) => (S.prices.village[k] != null || !S.pricesLoaded) && (shopTheme === 'all' || (ITEM_THEME[k] || 'basic') === shopTheme)).map(([k, n]) => ({ kind: 'item', key: k, name: n, price: S.prices.village[k] ?? ITEM[k].price }))
+      : Object.entries(ACC_INFO).filter(([k, [slot]]) => slotsOf.includes(slot) && (S.prices.avatar[k] != null || !S.pricesLoaded)).map(([k, [slot, n]]) => ({ kind: slot === 'pet' ? 'pet' : 'acc', key: k, name: n, price: S.prices.avatar[k] ?? 0, slot }));
     const cards = [];
     for (const e of entries) {
-      const owned = e.kind === 'acc' && S.owned.has(e.key);
+      const owned = (e.kind === 'acc' || e.kind === 'pet') && S.owned.has(e.key);
       const c = el('button', 'card' + (owned ? ' own' : '') + (!owned && S.balance != null && e.price > S.balance ? ' poor' : '')); c.type = 'button';
       const img = el('img'); img.alt = ''; img.width = 84; img.height = 84;
       c.append(img, el('span', '', e.name), el('span', 'price', owned ? '가지고 있어요' : '★ ' + e.price));
@@ -871,7 +919,7 @@ function openShop(tab) {
   });
 }
 async function buy(e, msg) {
-  const owned = e.kind === 'acc' && S.owned.has(e.key);
+  const owned = (e.kind === 'acc' || e.kind === 'pet') && S.owned.has(e.key);
   if (owned) { closeSheet(); openCloset(e.slot); return; }
   if (S.balance != null && e.price > S.balance) { msg.className = 'msg'; msg.textContent = '달란트가 ' + (e.price - S.balance) + '개 모자라요. 교회에서 달란트를 모아 보세요!'; return; }
   openSheet('살까요?', (body) => {
@@ -918,7 +966,7 @@ function openCloset(slot) {
   if (slot) closetSlot = slot;
   camFocus = true;
   openSheet('옷장', (body) => {
-    body.append(tabsEl([['bag', '가방'], ['wool', '털 색'], ['hat', '모자'], ['neck', '목'], ['eyes', '눈'], ['back', '등']], closetSlot, (k) => { closetSlot = k; openCloset(); }));
+    body.append(tabsEl([['bag', '가방'], ['wool', '털 색'], ['body', '옷'], ['hat', '모자'], ['neck', '목'], ['eyes', '눈'], ['back', '등'], ['pet', '펫']], closetSlot, (k) => { closetSlot = k; openCloset(); }));
     const grid = el('div', 'grid'); body.append(grid);
     const msg = el('div', 'msg'); body.append(msg);
     const av = S.avatar || { gender: null, look: {} };
@@ -931,7 +979,7 @@ function openCloset(slot) {
       const c = el('button', 'card' + (on ? ' on' : '')); c.type = 'button';
       if (closetSlot === 'bag') { const b = el('div', 'none'); b.innerHTML = '<span style="width:56px;height:44px;border-radius:12px;display:block;background:' + BAG_COLORS[k] + '"></span>'; c.append(b); }
       else if (!k) { const d = el('div', 'none', closetSlot === 'wool' ? '' : '✕'); if (closetSlot === 'wool') d.innerHTML = '<span style="width:56px;height:56px;border-radius:50%;display:block;background:' + WOOL_COLORS[''] + ';border:3px solid #e6dccb"></span>'; c.append(d); }
-      else { const img = el('img'); img.alt = ''; img.src = thumbOf('acc', k); c.append(img); }
+      else { const img = el('img'); img.alt = ''; img.src = thumbOf(closetSlot === 'pet' ? 'pet' : 'acc', k); c.append(img); }
       c.append(el('span', '', n));
       c.addEventListener('click', () => {
         if (closetSlot === 'bag') av.gender = k; else look[closetSlot] = k || undefined;
@@ -946,7 +994,7 @@ function openCloset(slot) {
     }
     if (closetSlot !== 'bag' && opts.length === 1) {
       const p = el('p', 'empty', '아직 산 ' + SLOT_NAMES[closetSlot] + ' 꾸미기가 없어요. ');
-      const go = el('button', 'btn gold', '상점 가기'); go.addEventListener('click', () => { closeSheet(); openShop(closetSlot === 'wool' ? 'wool' : 'acc'); });
+      const go = el('button', 'btn gold', '상점 가기'); go.addEventListener('click', () => { closeSheet(); openShop(SHOP_TAB_OF[closetSlot] || 'acc'); });
       p.append(go); body.append(p);
     }
   }, () => { camFocus = false; camBehind(); }, true);
@@ -1705,6 +1753,8 @@ function frame() {
   if (room === 'village') {
     if (ownerSheep) ownerSheep.update(dt, t, 0);
     world.update(t);
+    if (xmasTree) xmasTree.update(t);
+    if (eggs.length) updateEggs(t);
     for (const it of liveItems) it.userData.update(t);
     fall.update(dt, t, me.group.position.x, me.group.position.z);
   } else if (room === 'church') {
@@ -1724,7 +1774,7 @@ function frame() {
 }
 
 // 테스트용 (화면 확인)
-window.__town = { openPrayer, openStickers, openRanking, openDoodle, drawDoodle, startHouseEdit, endHouseEdit, houseEditAction, startTutorial, openVerse, openGrade, showLock, startPhoto, snapPhoto, doJump, groundAt, loadDoodles, get hPick() { return hPick; }, S, me, camera, controls, frame, scene, renderer, openShop, openCloset, openFriends, openBoard, openGuestbook, startEdit, endEdit, enterVillage, placeAt, goRoom, applySeason, greetPastor, openQuiz, openDeco, openSeason, openBirth, attend, get others() { return others; }, get room() { return room; }, pastor, hall, house, world, heading: () => heading, sitDown };
+window.__town = { get eggs() { return eggs; }, openPrayer, openStickers, openRanking, openDoodle, drawDoodle, startHouseEdit, endHouseEdit, houseEditAction, startTutorial, openVerse, openGrade, showLock, startPhoto, snapPhoto, doJump, groundAt, loadDoodles, get hPick() { return hPick; }, S, me, camera, controls, frame, scene, renderer, openShop, openCloset, openFriends, openBoard, openGuestbook, startEdit, endEdit, enterVillage, placeAt, goRoom, applySeason, greetPastor, openQuiz, openDeco, openSeason, openBirth, attend, get others() { return others; }, get room() { return room; }, pastor, hall, house, world, heading: () => heading, sitDown };
 
 // ───────── 교회에서 함께 (실시간) ─────────
 const others = new Map();
@@ -1746,11 +1796,17 @@ const presence = createPresence(sb, {
     }
   },
   onLeave(_, keep) {
-    for (const [id, o] of others) if (!keep.has(id)) { hallR.scene.remove(o.sh.group); others.delete(id); }
+    for (const [id, o] of others) if (!keep.has(id)) { hallR.scene.remove(o.sh.group); o.sh.dispose(); others.delete(id); }
     if (room === 'church') updateHud();
   },
   onMove(m) { const o = others.get(m.id); if (!o) return; o.tx = m.x; o.tz = m.z; o.th = m.h; o.m = m.m; o.s = m.s; o.ty = +m.y || 0; },
-  onEmote(m) { const o = others.get(m.id); if (!o) return; o.sh.emote(m.e); if (m.t) o.sh.say(String(m.t).slice(0, 20)); },
+  onEmote(m) {
+    const o = others.get(m.id); if (!o) return;
+    if (m.e === 'pop') { o.sh.pop(String(m.t || '❤️').slice(0, 4)); return; }
+    if (m.e === 'dance') { o.sh.dance(6.5); praisers.set(m.id, performance.now() + 6500); for (let i = 0; i < 4; i++) setTimeout(() => o.sh.pop(i % 2 ? '🎶' : '🎵', 1.6), i * 1400); checkPraiseTogether(); return; }
+    if (!['happy', 'wave', 'pray', 'cry'].includes(m.e)) return;
+    o.sh.emote(m.e); if (m.t) o.sh.say(String(m.t).slice(0, 20));
+  },
 });
 function updateOthers(dt, t) {
   for (const o of others.values()) {
@@ -1764,6 +1820,140 @@ function updateOthers(dt, t) {
   }
 }
 
+
+// ───────── 주간 미션 ─────────
+async function refreshMissionDot() {
+  try {
+    const r = await rpc('mission_state', { p_token: T });
+    const can = (r.list || []).some((m) => m.now >= m.goal && !m.claimed);
+    let d = $('bMission').querySelector('.dot');
+    if (can && !d) { d = el('span', 'dot'); $('bMission').append(d); } else if (!can && d) d.remove();
+  } catch (e) { $('bMission').hidden = true; }
+}
+async function openMissions() {
+  let r;
+  try { r = await rpc('mission_state', { p_token: T }); } catch (e) { toast(e.message); return; }
+  openSheet('📋 이번 주 미션', (body) => {
+    body.append(el('p', 'hint', '월요일마다 새로 시작해요. 미션을 다 하면 달란트를 받아요!' + (r.teacher ? ' (선생님은 달란트 대신 박수만 받아요 👏)' : '')));
+    const list = el('div', 'missions'); body.append(list);
+    const msg = el('div', 'msg'); body.append(msg);
+    for (const m of r.list || []) {
+      const row = el('div', 'mission' + (m.claimed ? ' done' : ''));
+      const left = el('div', 'mtext');
+      left.append(el('b', '', m.title));
+      const bar = el('div', 'mbar'), fill = el('i'); fill.style.width = Math.round((m.now / m.goal) * 100) + '%'; bar.append(fill);
+      left.append(bar, el('small', '', m.now + ' / ' + m.goal));
+      const btn = el('button', 'btn' + (m.now >= m.goal && !m.claimed ? ' gold' : ''), m.claimed ? '받았어요 ✓' : '★ ' + m.reward + (m.now >= m.goal ? ' 받기' : ''));
+      btn.type = 'button'; btn.disabled = m.claimed || m.now < m.goal;
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          const n = await rpc('mission_claim', { p_token: T, p_key: m.key });
+          sfx.coin(); me.emote('happy'); me.pop('⭐');
+          showFx('', r.teacher ? '미션 성공! 👏' : '미션 성공! ★ +' + n, 2000);
+          await loadMe(); drawStar && drawStar(); refreshMissionDot(); openMissions();
+        } catch (e) { msg.textContent = e.message; btn.disabled = false; }
+      });
+      row.append(left, btn); list.append(row);
+    }
+  });
+}
+$('bMission').addEventListener('click', openMissions);
+
+// ───────── 계절 이벤트 ─────────
+const XMAS_SPOT = [-7.5, 15.5];
+const EVT = eventNow();
+let xmasTree = null, ornList = [];
+function eventNowCached() { return EVT; }
+function setupEvent() {
+  if (!EVT) return;
+  if (EVT.key === 'xmas') {
+    xmasTree = createBigTree(THREE);
+    xmasTree.group.position.set(XMAS_SPOT[0], 0, XMAS_SPOT[1]);
+    scene.add(xmasTree.group);
+    world.colliders.circles.push({ x: XMAS_SPOT[0], z: XMAS_SPOT[1], r: 1.5 });
+    loadOrnaments();
+  }
+}
+async function loadOrnaments() {
+  try { ornList = await rpc('ornament_list', { p_season: EVT.season }); xmasTree.setOrnaments(ornList, S.info.id); } catch (e) {}
+}
+function openXmas() {
+  if (!xmasTree) return;
+  const mine = ornList.filter((o) => o.owner === S.info.id);
+  openSheet('🎄 성탄 트리 꾸미기', (body) => {
+    body.append(el('p', 'hint', '친구들과 함께 큰 트리를 꾸며요! 한 사람에 장식 3개까지 달 수 있어요. (달았어요 ' + mine.length + '/3 · 트리 장식 모두 ' + ornList.length + '개)'));
+    const grid = el('div', 'grid'); body.append(grid);
+    const msg = el('div', 'msg'); body.append(msg);
+    for (const [k, n] of ORN_KINDS) {
+      const c = el('button', 'card' + (mine.length >= 3 ? ' poor' : '')); c.type = 'button';
+      const img = el('img'); img.alt = ''; img.src = thumbOf('orn', k); c.append(img, el('span', '', n));
+      c.addEventListener('click', async () => {
+        if (mine.length >= 3) { msg.textContent = '장식은 3개까지 달 수 있어요. 내 장식을 떼면 다시 달 수 있어요.'; return; }
+        const p = me.group.position;
+        const a = Math.atan2(p.z - XMAS_SPOT[1], p.x - XMAS_SPOT[0]) + (Math.random() - 0.5) * 1.4, h = 0.08 + Math.random() * 0.8;
+        try {
+          await rpc('ornament_add', { p_token: T, p_season: EVT.season, p_kind: k, p_a: a, p_h: h });
+          await loadOrnaments(); closeSheet(); sfx.happy(); me.emote('happy'); me.pop('🎄');
+          toast(n + ' 장식을 달았어요! 🎄');
+        } catch (e) { msg.textContent = e.message; }
+      });
+      grid.append(c);
+    }
+    if (mine.length) {
+      const del = el('button', 'btn', '내가 단 장식 하나 떼기'); del.type = 'button'; del.style.marginTop = '10px';
+      del.addEventListener('click', async () => { try { await rpc('ornament_delete', { p_token: T, p_id: mine[mine.length - 1].id }); await loadOrnaments(); openXmas(); } catch (e) { msg.textContent = e.message; } });
+      body.append(del);
+    }
+  });
+}
+// 부활절 달걀: 내 마을에 5개가 숨어 있어요 (가까이 가면 저절로 주워요)
+let eggs = [], eggFound = new Set(), eggBusy = false;
+async function setupEggs() {
+  for (const e of eggs) scene.remove(e.g);
+  eggs = [];
+  if (!EVT || EVT.key !== 'easter' || !isMine()) return;
+  try { const st = await rpc('egg_state', { p_token: T }); eggFound = new Set(st.found || []); } catch (e) { return; }
+  const blocked = (x, z) => {
+    const q = { x, z }; const bx = x, bz = z;
+    collide(q, 1.0); if (Math.hypot(q.x - bx, q.z - bz) > 0.01) return true;
+    return Math.hypot(x - SPOTS.spawn[0], z - SPOTS.spawn[1]) < 4;
+  };
+  eggSpots(EVT.day + S.info.id, BOUNDS, blocked).forEach(([x, z], i) => {
+    if (eggFound.has(i)) return;
+    const g = easterEgg(THREE, i); g.position.set(x, 0, z); scene.add(g); eggs.push({ g, i, x, z });
+  });
+}
+function updateEggs(t) {
+  const p = me.group.position;
+  for (const e of eggs) {
+    e.g.rotation.y = t * 1.5 + e.i; e.g.position.y = Math.abs(Math.sin(t * 2 + e.i)) * 0.15;
+    if (!eggBusy && room === 'village' && Math.hypot(p.x - e.x, p.z - e.z) < 1.3) collectEgg(e);
+  }
+}
+async function collectEgg(e) {
+  eggBusy = true;
+  try {
+    const r = await rpc('egg_find', { p_token: T, p_n: e.i });
+    scene.remove(e.g); eggs = eggs.filter((x) => x !== e); eggFound.add(e.i);
+    sfx.coin(); me.pop('🥚'); me.emote('happy', 1.2);
+    if (r.found >= 5) { showFx('🥚', r.reward ? '달걀 5개 다 찾았어요! ★ +1' : '달걀 5개 다 찾았어요!', 2600); loadMe().then(() => drawStar && drawStar()).catch(() => {}); }
+    else toast('🥚 달걀을 찾았어요! (' + r.found + '/5)');
+  } catch (err) { toast(err.message); }
+  eggBusy = false;
+}
+$('bEvent').addEventListener('click', () => {
+  if (!EVT) return;
+  if (EVT.key === 'xmas') {
+    const p = me.group.position;
+    if (Math.hypot(p.x - XMAS_SPOT[0], p.z - XMAS_SPOT[1]) < 4.3) openXmas();
+    else { toast('🎄 마을 입구 왼쪽의 큰 트리로 가서 장식을 달아요!', 3500); }
+  } else {
+    if (!isMine()) { toast('🥚 내 마을에서 달걀을 찾을 수 있어요!'); return; }
+    toast('🥚 마을 곳곳에 숨은 달걀을 찾아요! (' + eggFound.size + '/5) 가까이 가면 저절로 주워요.', 4000);
+  }
+});
+
 // ───────── 시작 ─────────
 (async () => {
   try {
@@ -1771,7 +1961,15 @@ function updateOthers(dt, t) {
     loadBoard().catch(() => {});
     me.setName(S.info.kind === 'teacher' ? S.info.name + ' ' + (S.info.title || '선생님') : S.info.name, '#ffe9a8');
     if (S.avatar) me.setLook(S.avatar.gender, S.avatar.look || {});
+    setupEvent();
     await enterVillage(S.info.id);
+    refreshMissionDot();
+    // 첫 화면 공지: 처음 보는 공지면 마을에 들어올 때 한 번 보여 줘요
+    rpc('notice_now', {}).then((n) => {
+      if (!n) return; let seen = null; try { seen = localStorage.getItem('town.notice'); } catch (e) {}
+      if (seen === n.id) return; try { localStorage.setItem('town.notice', n.id); } catch (e) {}
+      setTimeout(() => toast('📢 공지: ' + n.title + ' (교회 게시판에서 자세히 봐요)', 6000), 2500);
+    }).catch(() => {});
   } catch (e) {
     if (/다시 로그인/.test(e.message)) { try { localStorage.removeItem(KEY); } catch (x) {} fail('다시 로그인해 주세요.'); }
     else fail('마을을 불러오지 못했어요. 인터넷을 확인해 주세요. (' + e.message + ')');
@@ -1780,7 +1978,25 @@ function updateOthers(dt, t) {
   $('load').hidden = true; $('hud').hidden = false;
   if (coarse) $('joyHint').hidden = false; else $('joyHint').textContent = 'WASD로 걷기';
   if (!new URLSearchParams(location.search).has('still')) renderer.setAnimationLoop(frame);
-  else frame();
+  // 폰이 잠기거나 앱을 내리면: 소리·화면 그리기·교회 실시간 연결을 멈춰요. 돌아오면 다시 시작해요.
+  let away = false;
+  const goAway = () => {
+    if (away) return; away = true;
+    pauseAll(); renderer.setAnimationLoop(null);
+    if (room === 'church') presence.leave();
+  };
+  const comeBack = () => {
+    if (!away || document.hidden) return; away = false;
+    resumeAll(); clock.update(); clock.reset && clock.reset();
+    if (!new URLSearchParams(location.search).has('still')) renderer.setAnimationLoop(frame);
+    if (room === 'church') presence.join('church');
+  };
+  document.addEventListener('visibilitychange', () => (document.hidden ? goAway() : comeBack()));
+  addEventListener('pagehide', goAway);
+  addEventListener('pageshow', comeBack);
+  addEventListener('freeze', goAway);
+  addEventListener('resume', comeBack);
+  if (new URLSearchParams(location.search).has('still')) frame();
   const needBirth = () => { let skip = null; try { skip = localStorage.getItem('birth.skip'); } catch (e) {} return S.info.kind === 'student' && !S.me.birth && skip !== String(S.me.today); };
   let verseSeen = null, tutSeen = null; try { verseSeen = localStorage.getItem('town.verse'); tutSeen = localStorage.getItem('town.tutorial'); } catch (e) {}
   // 처음 들어올 때 차례로: 양 만들기 → 생일 → 학년 → 오늘의 말씀 → 튜토리얼

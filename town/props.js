@@ -2,6 +2,8 @@
 // 한 칸 = 2 x 2 (가운데 0,0 / 바닥 y=0). makeProp(THREE, key) → Group
 import { createSnowyPine } from './cabin3d.js';
 import { model } from './assets.js';
+import { THEMES, THEME_ITEMS, THEME_PROPS } from './themes.js';
+export { THEMES };
 
 // [key, 이름, 가격(표시용, 실제 가격은 서버 village_shop), 부딪힘 반지름(0=지나갈 수 있음)]
 export const VILLAGE_ITEMS = [
@@ -15,6 +17,8 @@ export const VILLAGE_ITEMS = [
   ['flower_white', '하얀 꽃', 1, 0], ['hedge', '네모 덤불', 2, -1], ['chick', '아기 새', 3, 0], ['picnic', '소풍 돗자리', 4, 0],
   ['big_tree', '큰 나무', 4, 0.6], ['fountain', '분수', 6, 0.95],
 ];
+VILLAGE_ITEMS.push(...THEME_ITEMS.map(([k, n, p, r]) => [k, n, p, r]));
+export const ITEM_THEME = Object.fromEntries(THEME_ITEMS.map((t) => [t[0], t[4]]));
 export const ITEM = Object.fromEntries(VILLAGE_ITEMS.map(([k, n, p, r]) => [k, { name: n, price: p, r }]));
 
 const matCache = new Map();
@@ -290,7 +294,8 @@ export function makeProp(THREE, key) {
       break;
     }
     default: {
-      m(new THREE.BoxGeometry(0.6, 0.6, 0.6), mat(THREE, '#cccccc'), 0, 0.3, 0);
+      if (THEME_PROPS[key]) THEME_PROPS[key](THREE, { g, m, mat: (c, o) => mat(THREE, c, o), glow: (c, s, op) => glow(THREE, c, s, op), anim });
+      else m(new THREE.BoxGeometry(0.6, 0.6, 0.6), mat(THREE, '#cccccc'), 0, 0.3, 0);
     }
   }
   g.userData.update = anim.length ? (t) => anim.forEach(f => f(t)) : null;

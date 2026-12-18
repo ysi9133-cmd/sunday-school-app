@@ -426,7 +426,7 @@ export function buildChurchHall(THREE) {
       colliders.circles.push({ x: sx * 2.6, z: HALL.maxZ - 0.55, r: 0.4 });
     }
     // 둥근 매트
-    const mat = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32, 0, Math.PI), new THREE.MeshStandardMaterial({ map: canvasTex(THREE, 256, 128, (x, w, h) => { x.fillStyle = '#8e2f35'; x.fillRect(0, 0, w, h); x.strokeStyle = '#f2c14e'; x.lineWidth = 8; x.beginPath(); x.arc(w / 2, 0, h * 0.82, 0, Math.PI); x.stroke(); x.fillStyle = '#f2c14e'; x.font = '40px Jua, sans-serif'; x.textAlign = 'center'; x.fillText('환영해요', w / 2, h * 0.45); }), roughness: 1 }));
+    const mat = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32, 0, Math.PI), new THREE.MeshStandardMaterial({ map: canvasTex(THREE, 256, 128, (x, w, h) => { x.fillStyle = '#8e2f35'; x.fillRect(0, 0, w, h); x.strokeStyle = '#f2c14e'; x.lineWidth = 8; x.beginPath(); x.arc(w / 2, 0, h * 0.82, 0, Math.PI); x.stroke(); x.fillStyle = '#f2c14e'; x.font = '40px Jua, sans-serif'; x.textAlign = 'center'; x.save(); x.translate(w / 2, h * 0.45); x.rotate(Math.PI); x.textBaseline = 'middle'; x.fillText('환영해요', 0, 0); x.restore(); }), roughness: 1 }));
     mat.rotation.x = -Math.PI / 2; mat.rotation.z = Math.PI; mat.position.set(0, 0.012, HALL.maxZ - 0.05); scene.add(mat);
   }
   // 천장 서까래 (트러스)
