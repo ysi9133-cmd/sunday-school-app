@@ -49,9 +49,11 @@ export function bake(THREE, root) {
   };
   root.traverse((o) => {
     if (o === root) return;
-    let p = o.parent, live = !!o.userData.live;
-    while (!live && p && p !== root) { if (p.userData.live) live = true; p = p.parent; }
-    if (live) { if (o.userData.live) keep.push(o); return; }
+    // 움직이는 것(live)과 계절마다 보이고 숨는 것(seasons)은 따로 둬요
+    const own = (x) => !!(x.userData.live || x.userData.seasons);
+    let p = o.parent, live = own(o);
+    while (!live && p && p !== root) { if (own(p)) live = true; p = p.parent; }
+    if (live) { if (own(o)) keep.push(o); return; }
     if (!o.visible) return;
     if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) {
       const m = rel(o);
@@ -85,6 +87,19 @@ export function bake(THREE, root) {
     m.decompose(o.position, o.quaternion, o.scale);
     out.add(o);
   }
+  return out;
+}
+
+// 넓게 퍼진 것은 구역별로 나눠 합쳐요: 그리기 횟수는 줄이고, 안 보이는 구역은 건너뛰어요
+export function bakeChunks(THREE, root, size = 16) {
+  const cells = new Map();
+  for (const c of [...root.children]) {
+    const k = Math.floor(c.position.x / size) + ',' + Math.floor(c.position.z / size);
+    if (!cells.has(k)) cells.set(k, new THREE.Group());
+    cells.get(k).add(c);
+  }
+  const out = new THREE.Group();
+  for (const cell of cells.values()) out.add(bake(THREE, cell));
   return out;
 }
 
@@ -232,13 +247,13 @@ export function buildWorld(THREE, { low = false } = {}) {
     addTree(x, z, 1.0 + rnd() * 0.45, kinds[r < 0.38 ? 0 : r < 0.6 ? 1 : r < 0.82 ? 2 : 3]);
   }
   for (const [x, z, s, k] of [[-7.2, -13.6, 1.25, 0], [7.4, -13.8, 1.3, 1], [-13, -9, 1.2, 2], [13.5, -8, 1.15, 0], [-13.5, 6, 1.1, 1], [13.8, 11.5, 1.2, 3], [-12.5, 17, 1.05, 0], [16, -4, 1.2, 1], [33, -6, 1.4, 2], [33.5, 14, 1.3, 0], [23.5, 17.5, 1.15, 2], [16.5, 20, 1, 0]]) addTree(x, z, s, kinds[k]);
-  group.add(trees);
+  group.add(bakeChunks(THREE, trees)); // 나무는 합쳐서 한 번에 그려요 (버벅임 줄이기)
   // 겨울 크리스마스 나무
   { const t = createSnowyPine(THREE, { height: 2.6, decorated: true, seed: 11 }); t.position.set(-6.2, 0, -9.6); t.userData.seasons = ['winter']; group.add(t); colliders.circles.push({ x: -6.2, z: -9.6, r: 0.5 }); updates.push((tt) => t.visible && t.userData.update && t.userData.update(tt)); }
 
   // 덤불·풀·꽃
-  const greens = new THREE.Group(); group.add(greens);
-  const flowers = new THREE.Group(); flowers.userData.seasons = ['spring', 'summer']; group.add(flowers);
+  const greens = new THREE.Group();
+  const flowers = new THREE.Group();
   {
     const tcols = ['#ff6b8b', '#fff3c4', '#ffb3c7', '#ffd54f', '#ffffff', '#ff8f6b'];
     const spots = [[-12.5, 15], [-14, 1], [12.6, 14.2], [8.5, 18.4], [-7, 19], [15, 1.2], [15.2, 8.5], [-15, -5], [9.6, -12.8], [-9.6, -12.5], [30, 12], [20, -4.5], [3.4, 20.6], [-3.4, 20.6], [22.5, 9.4], [-12.6, -3]];
@@ -437,7 +452,10 @@ export function buildWorld(THREE, { low = false } = {}) {
 
   // 정적인 것들 합치기
   group.add(bake(THREE, statics));
-  const greensBaked = bake(THREE, greens); group.add(greensBaked);
+  // 작은 풀·꽃은 그림자를 안 만들어요 (그림자 그리기가 제일 무거워요)
+  { const tmpS = new THREE.Vector3(); for (const r of [greens, flowers]) { r.updateMatrixWorld(true); r.traverse((o) => { if (o.isMesh && o.geometry.boundingSphere === null) o.geometry.computeBoundingSphere(); if (o.isMesh) { const s = o.geometry.boundingSphere.radius * o.getWorldScale(tmpS).x; if (s < 0.6) o.castShadow = false; } }); } }
+  const greensBaked = bakeChunks(THREE, greens); group.add(greensBaked);
+  const flowersBaked = bakeChunks(THREE, flowers); flowersBaked.userData.seasons = ['spring', 'summer']; group.add(flowersBaked);
 
   // 해
   const sun = glowSprite(THREE, '#fff6cf', 34, [-50, 60, -80], 0.9); sun.material.fog = false; sun.material.blending = THREE.NormalBlending; group.add(sun);

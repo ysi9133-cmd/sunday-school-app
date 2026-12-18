@@ -4,6 +4,7 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { model, ttMesh } from './assets.js';
 import { signBoard } from './signs.js';
+import { bake } from './world.js';
 
 let TEX = null;
 export function canvasTex(THREE, w, h, draw, repeat) {
@@ -207,6 +208,7 @@ export function createChurch(THREE) {
     const hole = add(ttMesh(RB(1.5, 1.3, 0.1, 0.1), 'charcoal', { lo: 0.3, hi: 0.9 }), 0, base + TH - 0.85, TZ1 + 0.02);
     const frame = archFrame(THREE, 1.5, 1.55, 0.22, 'sky'); frame.position.set(0, base + TH - 1.55, TZ1 + 0.05); g.add(frame);
     const bell = add(ttMesh(new THREE.CylinderGeometry(0.2, 0.42, 0.6, 16), 'yellow', { lo: 0, hi: 0.7 }), 0, base + TH - 0.85, TZ1 - 0.25);
+    bell.userData.live = true;
     updates.push((t) => { bell.rotation.z = Math.sin(t * 1.3) * 0.12; });
   }
   // 동그란 창 (하트) — 종탑 가운데
@@ -278,6 +280,8 @@ export function createChurch(THREE) {
     for (let i = 0; i < 12; i++) { const f = model(i % 2 ? 'tt/park/flower_A' : 'tt/park/flower_B', { s: 1.5, x: (r() < 0.5 ? -1 : 1) * (2.4 + r() * 3), z: 6.3 + r() * 1.2, ry: r() * 6 }); sp.add(f); }
   }
   g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; } });
+  // 움직이지 않는 부분은 합쳐서 한 번에 그려요 (버벅임 줄이기)
+  { const baked = bake(THREE, g); while (g.children.length) g.remove(g.children[0]); g.add(baked); }
   return { group: g, update: (t) => updates.forEach((f) => f(t)), door: [0, TZ1 + 1.9], footprint: { minX: -6.2, maxX: 4.0, minZ: -6.8, maxZ: TZ1 + 0.4 }, circles };
 }
 

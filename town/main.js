@@ -1729,16 +1729,20 @@ addEventListener('resize', () => {
 // ───────── 돌리기 ─────────
 const clock = new THREE.Timer();
 // 느린 폰에서는 화면 해상도를 조금 낮춰서 부드럽게 (몇 초 평균을 보고 바꿔요)
-let resK = renderer.getPixelRatio(), fpsAcc = 0, fpsN = 0;
+let resK = renderer.getPixelRatio(), fpsAcc = 0, fpsN = 0, resGood = 0, resRaised = false, resLock = false;
 const resMin = Math.min(1, devicePixelRatio);
 function adaptRes(raw) {
   if (raw <= 0 || raw > 0.5 || document.hidden) return;
   fpsAcc += raw; fpsN++;
   if (fpsAcc < 2) return;
   const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+  // 해상도를 자꾸 바꾸면 그때마다 화면이 멈칫해요. 내릴 때만 바로 내리고,
+  // 올리는 건 6초 넘게 넉넉할 때 한 번만 (올렸다 다시 내리면 그 뒤로는 안 올려요)
   let k = resK;
-  if (fps < 45 && resK > resMin) k = Math.max(resMin, resK - 0.25);
-  else if (fps > 58 && resK < Math.min(devicePixelRatio, low ? 1.5 : 2)) k = Math.min(Math.min(devicePixelRatio, low ? 1.5 : 2), resK + 0.25);
+  const maxK = Math.min(devicePixelRatio, low ? 1.5 : 2);
+  if (fps < 45 && resK > resMin) { k = Math.max(resMin, resK - 0.25); resGood = 0; if (resRaised) resLock = true; }
+  else if (fps > 58 && resK < maxK && !resLock) { if (++resGood >= 3) { k = Math.min(maxK, resK + 0.25); resGood = 0; resRaised = true; } }
+  else resGood = 0;
   if (k !== resK) { resK = k; renderer.setPixelRatio(k); renderer.setSize(innerWidth, innerHeight); }
 }
 let promptTick = 0;
