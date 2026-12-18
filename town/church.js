@@ -641,7 +641,7 @@ export function buildChurchHall(THREE) {
   const rankTex = new THREE.CanvasTexture(rankCanvas); rankTex.colorSpace = THREE.SRGBColorSpace; rankTex.anisotropy = 4;
   {
     // 오른쪽 벽에 붙은 판 (방 가운데로 나오지 않게)
-    const rb = new THREE.Group(); rb.position.set(HALL.maxX - 0.12, 0, 2); rb.rotation.y = -Math.PI / 2; scene.add(rb);
+    const rb = new THREE.Group(); rb.position.set(HALL.maxX - 0.55, 0, 2); rb.rotation.y = -Math.PI / 2; scene.add(rb); // 기둥(앞면 0.36)보다 앞으로
     const panel = ttMesh(new RoundedBoxGeometry(4.3, 3.0, 0.16, 2, 0.08), 'tan'); panel.position.set(0, 2.7, 0); rb.add(panel);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 2.63), new THREE.MeshStandardMaterial({ map: rankTex, roughness: 0.9 }));
     face.position.set(0, 2.7, 0.09); rb.add(face);

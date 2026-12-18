@@ -322,8 +322,9 @@ async function goRoom(next) {
   } else {
     controls.maxDistance = 22; controls.minDistance = 3.5;
     presence.leave();
-    if (prev === 'church') { placeAt(SPOTS.churchDoor[0] - 1.2, SPOTS.churchDoor[1], -Math.PI / 2); camBehind(); }
-    else { placeAt(SPOTS.cabinDoor[0], SPOTS.cabinDoor[1] + 1.2, 0); camBehind(); }
+    // 나오면 방금 나온 건물(교회·집)이 보이게 카메라를 바깥쪽에 둬요
+    if (prev === 'church') { placeAt(SPOTS.churchDoor[0] - 1.2, SPOTS.churchDoor[1], -Math.PI / 2); camFacing(SPOTS.churchDoor); }
+    else { placeAt(SPOTS.cabinDoor[0], SPOTS.cabinDoor[1] + 1.2, 0); camFacing(SPOTS.cabinDoor); }
   }
   if (prev === 'church' && next !== 'church') presence.leave();
   updateHud();
@@ -1129,6 +1130,15 @@ function endEdit() {
   for (const id of ['emotes', 'joy', 'tl', 'bJump']) $(id).hidden = false;
   updateHud();
   camBehind();
+}
+function camFacing(door) {
+  const p = me.group.position;
+  let dx = p.x - door[0], dz = p.z - door[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  // 문 반대쪽에서 살짝 옆으로 비껴 보면 양과 건물이 함께 보여요
+  const a = Math.atan2(dx, dz) + 0.35;
+  controls.target.set(p.x - dx * 1.5, 1.6, p.z - dz * 1.5);
+  camera.position.set(p.x + Math.sin(a) * 8.5, 5.2, p.z + Math.cos(a) * 8.5);
+  lastPos.copy(p);
 }
 function camBehind() {
   const p = me.group.position;
