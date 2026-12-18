@@ -70,9 +70,10 @@ scene.add(hemi);
 const moon = new THREE.DirectionalLight('#fff1d6', 2.5);
 moon.castShadow = true;
 moon.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
-Object.assign(moon.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 80 });
+{ const R = low ? 14 : 18; Object.assign(moon.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 80 }); } // 폰은 그림자 범위를 조금 좁혀서 가볍게
 moon.shadow.radius = 4;
 moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.03;
+moon.shadow.camera.layers.enable(1); // 양 그림자용 간단한 몸(층 1)도 그림자에 넣어요
 scene.add(moon, moon.target);
 // 캐릭터가 밤에도 잘 보이게 카메라 쪽에서 은은한 빛
 const fill = new THREE.DirectionalLight('#fff6ea', 0.35);
@@ -92,6 +93,7 @@ function interiorScene(color, shadowSize) {
   d.castShadow = true; d.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
   Object.assign(d.shadow.camera, { left: -shadowSize, right: shadowSize, top: shadowSize, bottom: -shadowSize, near: 1, far: 60 });
   d.shadow.bias = -0.0008; d.shadow.normalBias = 0.03;
+  d.shadow.camera.layers.enable(1);
   sc.add(d, d.target);
   const f = new THREE.DirectionalLight('#ffffff', 0.45); sc.add(f, f.target);
   return { scene: sc, key: d, fill: f };
@@ -280,6 +282,15 @@ $('bHeart').addEventListener('click', async () => {
   b.disabled = false;
 });
 
+// ───────── 오른쪽 ☰ 메뉴 (버튼을 한곳에 접어 둬요) ─────────
+function closeMenu() { $('menu').hidden = true; $('bMenu').classList.remove('on'); $('bMenu').setAttribute('aria-expanded', 'false'); }
+function closeEmo() { $('emoPop').hidden = true; $('eMore').classList.remove('on'); $('eMore').setAttribute('aria-expanded', 'false'); }
+$('bMenu').addEventListener('click', () => {
+  const open = $('menu').hidden; closeEmo();
+  $('menu').hidden = !open; $('bMenu').classList.toggle('on', open); $('bMenu').setAttribute('aria-expanded', String(open));
+});
+$('menu').addEventListener('click', (e) => { if (e.target.closest('button')) setTimeout(closeMenu, 0); });
+
 // ───────── 화면(HUD) 버튼 보이기 ─────────
 function updateHud() {
   const v = room === 'village', mine = isMine();
@@ -287,7 +298,7 @@ function updateHud() {
   $('visitBar').hidden = !v || mine;
   $('bHeart').hidden = !v;
   $('bOut').hidden = v;
-  $('side').hidden = !((mine && (v || room === 'house')) || room === 'church');
+  $('side').hidden = false; closeMenu();
   for (const id of ['bShop', 'bCloset', 'bEdit', 'bSeason']) $(id).hidden = !v;
   $('bMission').hidden = !(v && mine);
   $('bPraise').hidden = room !== 'church';
@@ -342,7 +353,7 @@ async function goRoom(next) {
   switching = false;
   if (tut && next !== 'village') tutDone('door');
   if (next === 'church') toast('환영해요! 앞에 전도사님이 계셔요 😊', 3200);
-  if (next === 'house') toast(isMine() ? '우리 집이에요! 🎨 꾸미기 · 🛋️ 가구 놓기' : ownerLabel(S.viewOwner) + '의 집 구경 중 · 벽 액자에 그림을 그려 줘요', 3600);
+  if (next === 'house') toast(isMine() ? '우리 집이에요! ☰ 메뉴에서 🎨 색·무늬, 🛋️ 가구' : ownerLabel(S.viewOwner) + '의 집 구경 중 · 벽 액자에 그림을 그려 줘요', 3600);
 }
 $('bOut').addEventListener('click', () => goRoom('village'));
 
@@ -782,12 +793,13 @@ $('eWave').addEventListener('click', () => doEmote('wave'));
 $('ePray').addEventListener('click', () => doEmote('pray'));
 $('eCry').addEventListener('click', () => doEmote('cry'));
 // 머리 위 이모티콘 (하트·물음표·박수…)
-$('eMore').addEventListener('click', () => { const h = !$('emoPop').hidden; $('emoPop').hidden = h; $('eMore').classList.toggle('on', !h); });
+$('eMore').addEventListener('click', () => { const open = $('emoPop').hidden; closeMenu(); $('emoPop').hidden = !open; $('eMore').classList.toggle('on', open); $('eMore').setAttribute('aria-expanded', String(open)); });
+['eHappy', 'eWave', 'ePray', 'eCry'].forEach((id) => $(id).addEventListener('click', () => setTimeout(closeEmo, 0)));
 document.querySelectorAll('#emoPop [data-pop]').forEach((b) => b.addEventListener('click', () => {
   const ic = b.dataset.pop; me.pop(ic); sfx.pop();
   if (ic === '👏') me.emote('happy', 1.4);
   if (room === 'church') presence.emote('pop', ic);
-  $('emoPop').hidden = true; $('eMore').classList.remove('on');
+  closeEmo();
 }));
 // ───────── 함께 찬양 (교회) ─────────
 // 누르면 내 양이 춤추며 찬양하고, 교회에 있는 친구들에게도 보여요. 2명 이상이 같이 하면 "다 같이 찬양" 효과!
@@ -1166,7 +1178,7 @@ function startEdit(pick) {
   closeSheet();
   S.mode = 'edit'; S.pick = pick || null;
   gridLines.visible = true; $('editBar').hidden = false;
-  for (const id of ['side', 'emotes', 'joy', 'joyHint', 'tl', 'bJump']) $(id).hidden = true;
+  for (const id of ['side', 'menu', 'emoPop', 'emotes', 'joy', 'joyHint', 'tl', 'bJump']) $(id).hidden = true;
   editCam = true; controls.maxDistance = 80; scene.fog.near = 60; scene.fog.far = 150;
   $('bHeart').hidden = true;
   drawEdit();
@@ -1462,7 +1474,7 @@ function startHouseEdit() {
   closeSheet(); if (me.sitting) standUp(true);
   S.mode = 'hedit'; hPick = null; hNew = null;
   hGrid.visible = true; $('editBar').hidden = false;
-  for (const id of ['side', 'emotes', 'joy', 'joyHint', 'tl', 'bJump']) $(id).hidden = true;
+  for (const id of ['side', 'menu', 'emoPop', 'emotes', 'joy', 'joyHint', 'tl', 'bJump']) $(id).hidden = true;
   me.group.visible = false;
   drawHouseEdit();
 }
@@ -1591,7 +1603,7 @@ function watchLock() {
 }
 
 // ───────── 소리 ─────────
-function drawSound() { $('bSound').textContent = modeIcon(); $('bSound').title = modeText(); }
+function drawSound() { $('bSoundI').textContent = modeIcon(); $('bSoundT').textContent = '소리'; $('bSound').title = modeText(); }
 $('bSound').addEventListener('click', () => { unlockSound(); const m = cycleMode(); drawSound(); toast(modeIcon(m) + ' ' + modeText(m)); });
 addEventListener('pointerdown', () => unlockSound(), { once: true });
 addEventListener('keydown', () => unlockSound(), { once: true });
@@ -1602,13 +1614,13 @@ let photoMode = false;
 function startPhoto() {
   if (S.mode !== 'walk') return;
   closeSheet(); photoMode = true;
-  for (const id of ['tl', 'tr', 'side', 'joy', 'joyHint', 'prompt', 'bJump']) $(id).style.visibility = 'hidden';
+  closeMenu(); closeEmo(); for (const id of ['tl', 'tr', 'side', 'emotes', 'joy', 'joyHint', 'prompt', 'bJump']) $(id).style.visibility = 'hidden';
   $('photoBar').hidden = false; camFocus = true;
   toast('표정 버튼으로 포즈를 잡고 📸 를 눌러요!', 3000);
 }
 function endPhoto() {
   photoMode = false; camFocus = false;
-  for (const id of ['tl', 'tr', 'side', 'joy', 'joyHint', 'prompt', 'bJump']) $(id).style.visibility = '';
+  for (const id of ['tl', 'tr', 'side', 'emotes', 'joy', 'joyHint', 'prompt', 'bJump']) $(id).style.visibility = '';
   $('photoBar').hidden = true; camBehind();
 }
 function snapPhoto() {
@@ -1794,6 +1806,7 @@ const presence = createPresence(sb, {
       sh.group.position.set(hall.spots.spawn[0] + (Math.random() - 0.5) * 3, 0, hall.spots.spawn[1] - 1);
       sh.group.rotation.y = Math.PI;
       hallR.scene.add(sh.group);
+      sh.warmFaces(renderer, ['blink']);
       o = { sh, tx: sh.group.position.x, tz: sh.group.position.z, th: Math.PI, m: 0, s: 0 };
       others.set(id, o);
       if (room === 'church') { updateHud(); toast('👋 ' + meta.name + ' 친구가 교회에 왔어요!', 2200); }
@@ -1832,6 +1845,8 @@ async function refreshMissionDot() {
     const can = (r.list || []).some((m) => m.now >= m.goal && !m.claimed);
     let d = $('bMission').querySelector('.dot');
     if (can && !d) { d = el('span', 'dot'); $('bMission').append(d); } else if (!can && d) d.remove();
+    let d2 = $('bMenu').querySelector('.dot');
+    if (can && !d2) $('bMenu').append(el('span', 'dot')); else if (!can && d2) d2.remove();
   } catch (e) { $('bMission').hidden = true; }
 }
 async function openMissions() {
@@ -1958,6 +1973,29 @@ $('bEvent').addEventListener('click', () => {
   }
 });
 
+// ───────── 이번 주 공지 팝업 ─────────
+// 지난 주일(한국 시간) 이후에 올린 📌 공지가 있으면 하루에 한 번 보여 줘요. 없으면 안 떠요.
+let noticeP = null;
+const kstDay = (t) => new Date(new Date(t).getTime() + 9 * 3600e3).toISOString().slice(0, 10);
+function weekNotice(n, today) {
+  if (!n || !today) return null;
+  const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return kstDay(n.created_at) >= d.toISOString().slice(0, 10) ? n : null;
+}
+function openNotice(n, after) {
+  openSheet('📢 이번 주 공지', (body) => {
+    const v = el('div', 'verse big'); v.style.cssText = 'text-align:left;font-size:19px;background:#eaf6fc;color:#163a63';
+    v.append(el('b', '', n.title)); v.firstChild.style.cssText = 'display:block;font-size:22px;margin-bottom:6px';
+    if (n.body) { const t = el('span', '', n.body); t.style.cssText = 'display:block;white-space:pre-wrap;font-weight:400'; v.append(t); }
+    v.append(el('span', 'ref', (n.author || '') + ' · 교회 게시판'));
+    body.append(v);
+    const b = el('button', 'btn gold', '확인했어요 👍'); b.style.cssText = 'width:100%;min-height:54px;font-size:19px';
+    b.addEventListener('click', () => { sfx.pop(); closeSheet(); });
+    body.append(b);
+  }, after);
+  try { localStorage.setItem('notice.pop', S.me.today + ':' + n.id); } catch (e) {}
+}
+
 // ───────── 시작 ─────────
 (async () => {
   try {
@@ -1968,18 +2006,15 @@ $('bEvent').addEventListener('click', () => {
     setupEvent();
     await enterVillage(S.info.id);
     refreshMissionDot();
-    // 첫 화면 공지: 처음 보는 공지면 마을에 들어올 때 한 번 보여 줘요
-    rpc('notice_now', {}).then((n) => {
-      if (!n) return; let seen = null; try { seen = localStorage.getItem('town.notice'); } catch (e) {}
-      if (seen === n.id) return; try { localStorage.setItem('town.notice', n.id); } catch (e) {}
-      setTimeout(() => toast('📢 공지: ' + n.title + ' (교회 게시판에서 자세히 봐요)', 6000), 2500);
-    }).catch(() => {});
+    // 이번 주 공지 (지난 주일 이후 📌 공지) — 아래 처음 순서에서 하루 한 번 보여 줘요
+    noticeP = rpc('notice_now', {}).catch(() => null);
   } catch (e) {
     if (/다시 로그인/.test(e.message)) { try { localStorage.removeItem(KEY); } catch (x) {} fail('다시 로그인해 주세요.'); }
     else fail('마을을 불러오지 못했어요. 인터넷을 확인해 주세요. (' + e.message + ')');
     return;
   }
   $('load').hidden = true; $('hud').hidden = false;
+  me.warmFaces(renderer);
   if (coarse) $('joyHint').hidden = false; else $('joyHint').textContent = 'WASD로 걷기';
   if (!new URLSearchParams(location.search).has('still')) renderer.setAnimationLoop(frame);
   // 폰이 잠기거나 앱을 내리면: 소리·화면 그리기·교회 실시간 연결을 멈춰요. 돌아오면 다시 시작해요.
@@ -2009,6 +2044,9 @@ $('bEvent').addEventListener('click', () => {
   if (needBirth()) intro.push(openBirth);
   if (S.info.kind === 'student' && !S.info.grade) intro.push(openGrade);
   if (verseSeen !== String(S.me.today)) intro.push(openVerse);
+  const notice = weekNotice(await Promise.race([noticeP, new Promise((r) => setTimeout(r, 2000))]), S.me.today);
+  let popSeen = null; try { popSeen = localStorage.getItem('notice.pop'); } catch (e) {}
+  if (notice && popSeen !== S.me.today + ':' + notice.id) intro.push((after) => openNotice(notice, after));
   const runIntro = () => {
     const f = intro.shift();
     if (!f) { if (tutSeen !== 'done') startTutorial(); else toast((S.info.kind === 'teacher' ? '선생님, ' : '') + '환영해요! 오른쪽 길로 가면 교회 ⛪', 4000); return; }

@@ -31,6 +31,9 @@ button.pill:active{transform:scale(.96)}
 .trRow{display:flex;gap:8px}
 #side{position:absolute;right:max(10px,env(safe-area-inset-right));top:118px;bottom:max(170px,calc(env(safe-area-inset-bottom) + 162px));display:flex;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;justify-content:center;gap:10px;pointer-events:none}
 #side>*{pointer-events:auto}
+#side{top:auto;bottom:max(170px,calc(env(safe-area-inset-bottom) + 162px));flex-wrap:nowrap;justify-content:flex-end}
+#menu{position:absolute;right:calc(max(10px,env(safe-area-inset-right)) + 66px);bottom:max(170px,calc(env(safe-area-inset-bottom) + 162px));display:grid;grid-template-columns:repeat(2,58px);gap:8px;padding:10px;border-radius:24px;background:rgba(20,32,60,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:up .15s ease-out;max-height:calc(100% - 300px);overflow:auto}
+#bMenu.on{background:#2f6fe0}
 .round{width:58px;height:58px;border-radius:20px;border:1px solid var(--line);background:var(--glass);color:#fff;display:grid;place-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:0;font-size:12px;font-weight:700;line-height:1.1;white-space:nowrap}
 .round b{display:block;font-size:24px;line-height:1;margin-bottom:2px;font-weight:400}
 .round:active{transform:scale(.94)}
@@ -47,6 +50,7 @@ button.pill:active{transform:scale(.96)}
     .mbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffc86b, #ff9f5a); border-radius: 6px; }
     .mission .btn { white-space: nowrap; }
     #emoPop{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 60px);display:flex;gap:6px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:up .15s ease-out}
+#emoPop{display:grid;grid-template-columns:repeat(5,46px);border-radius:22px;right:calc(max(14px,env(safe-area-inset-right)) + 88px);bottom:max(18px,env(safe-area-inset-bottom))}#emoPop .erow{display:contents}
 #emoPop button{width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.16);font-size:24px;padding:0}
 #emotes #eMore.on{background:#2f6fe0}
 .round.hot{background:linear-gradient(135deg,#ff9a3d,#ff5f8f);border-color:#ffd0a0}
@@ -212,7 +216,7 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
 <div id="load"><div><div class="s">🐑</div><p id="loadTxt">마을로 가는 중…</p><button class="btn gold" id="loadBtn" hidden>처음 화면으로</button></div></div>
 <div id="hud" hidden>
   <div id="tl">
-    <button class="pill" id="bFriends" aria-label="친구 마을 목록">☰ 친구 마을</button>
+    <button class="pill" id="bFriends" aria-label="친구 마을 목록">👫 친구 마을</button>
     <span class="pill" id="title"></span>
     <span id="visitBar" hidden><button class="pill" id="bHome" style="background:#ff7a59;border-color:#ff7a59">🏠 내 마을로</button></span>
     <button class="pill" id="bHeart" hidden aria-label="하트">🤍 0</button>
@@ -221,11 +225,13 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
   <div id="tr">
     <div class="trRow"><span class="pill" id="star" title="남은 달란트">★ 0</span>
     <button class="pill" id="bExit" aria-label="처음 화면으로">나가기</button></div>
-    <div class="trRow"><button class="pill icon" id="bPhoto" aria-label="사진 찍기" title="사진 찍기">📷</button>
-    <button class="pill icon" id="bSound" aria-label="소리 켜고 끄기">🔊</button>
-    <button class="pill icon" id="bHelp" aria-label="도움말 다시 보기" title="도움말">❓</button></div>
   </div>
   <div id="side">
+    <button class="round" id="bMenu" aria-label="메뉴 열기" aria-expanded="false"><b>☰</b>메뉴</button>
+    <button class="round hot" id="bPraise" hidden><b>🎵</b>찬양</button>
+    <button class="round hot" id="bEvent" hidden><b>🎄</b>이벤트</button>
+  </div>
+  <div id="menu" hidden>
     <button class="round" id="bShop"><b>🛍️</b>상점</button>
     <button class="round" id="bCloset"><b>👕</b>옷장</button>
     <button class="round" id="bEdit"><b>🔨</b>꾸미기</button>
@@ -233,21 +239,19 @@ textarea:focus,input:focus{outline:none;border-color:#2f6fe0}
     <button class="round" id="bDeco" hidden><b>🎨</b>색·무늬</button>
     <button class="round" id="bFurn" hidden><b>🛋️</b>가구</button>
     <button class="round" id="bMission"><b>📋</b>미션</button>
-    <button class="round hot" id="bPraise" hidden><b>🎵</b>찬양</button>
-    <button class="round hot" id="bEvent" hidden><b>🎄</b>이벤트</button>
+    <button class="round" id="bPhoto" aria-label="사진 찍기"><b>📷</b>사진</button>
+    <button class="round" id="bSound" aria-label="소리 켜고 끄기"><b id="bSoundI">🔊</b><span id="bSoundT">소리</span></button>
+    <button class="round" id="bHelp" aria-label="도움말 다시 보기"><b>❓</b>도움말</button>
   </div>
   <div id="joy" aria-label="조이스틱"></div>
   <div id="joyHint">밀어서 걷기</div>
   <div id="emotes">
-    <button id="eHappy" aria-label="웃기">😄</button>
-    <button id="eWave" aria-label="손 흔들기">👋</button>
-    <button id="ePray" aria-label="기도하기">🙏</button>
-    <button id="eCry" aria-label="울기">😢</button>
-    <button id="eMore" aria-label="머리 위 이모티콘">💬</button>
+    <button id="eMore" aria-label="표정·이모티콘" aria-expanded="false">😊</button>
   </div>
   <div id="emoPop" hidden>
-    <button data-pop="❤️" aria-label="하트">❤️</button><button data-pop="❓" aria-label="물음표">❓</button><button data-pop="👏" aria-label="박수">👏</button>
-    <button data-pop="⭐" aria-label="별">⭐</button><button data-pop="😮" aria-label="놀람">😮</button><button data-pop="🎵" aria-label="음표">🎵</button>
+    <div class="erow"><button id="eHappy" aria-label="웃기">😄</button><button id="eWave" aria-label="손 흔들기">👋</button><button id="ePray" aria-label="기도하기">🙏</button><button id="eCry" aria-label="울기">😢</button></div>
+    <div class="erow"><button data-pop="❤️" aria-label="하트">❤️</button><button data-pop="❓" aria-label="물음표">❓</button><button data-pop="👏" aria-label="박수">👏</button>
+    <button data-pop="⭐" aria-label="별">⭐</button><button data-pop="😮" aria-label="놀람">😮</button><button data-pop="🎵" aria-label="음표">🎵</button></div>
   </div>
   <button id="bJump" aria-label="점프">⤴️<span>점프</span></button>
   <button id="prompt" hidden></button>

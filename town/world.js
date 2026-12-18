@@ -451,7 +451,7 @@ export function buildWorld(THREE, { low = false } = {}) {
   }
 
   // 정적인 것들 합치기
-  group.add(bake(THREE, statics));
+  group.add(bakeChunks(THREE, statics)); // 구역별로 합쳐서 안 보이는 곳·그림자 밖은 건너뛰어요
   // 작은 풀·꽃은 그림자를 안 만들어요 (그림자 그리기가 제일 무거워요)
   { const tmpS = new THREE.Vector3(); for (const r of [greens, flowers]) { r.updateMatrixWorld(true); r.traverse((o) => { if (o.isMesh && o.geometry.boundingSphere === null) o.geometry.computeBoundingSphere(); if (o.isMesh) { const s = o.geometry.boundingSphere.radius * o.getWorldScale(tmpS).x; if (s < 0.6) o.castShadow = false; } }); } }
   const greensBaked = bakeChunks(THREE, greens); group.add(greensBaked);

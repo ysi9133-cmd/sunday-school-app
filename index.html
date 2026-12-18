@@ -99,6 +99,19 @@ a.tile{color:inherit;text-decoration:none}
 textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--ink);resize:vertical}
 [hidden]{display:none!important}
 /* 관리 화면: 메뉴를 누르면 그 내용만 따로 보여요 */
+#attTabs{grid-template-columns:repeat(3,1fr)}
+.pager{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px}.pager b{font-size:18px;min-width:150px;text-align:center}.pager .mini{min-width:48px;min-height:44px;font-size:16px}
+.attSum{text-align:center;font-size:20px;font-weight:700;margin:10px 0 0}.attSum b{color:#1e9e52;font-size:26px}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:6px}
+.agrid button{border:2px solid var(--line);background:var(--field);color:var(--soft);border-radius:14px;padding:10px 6px;font:inherit;font-weight:700;font-size:16px;min-height:60px;cursor:pointer;position:relative}
+.agrid button small{display:block;font-weight:400;font-size:12px}
+.agrid button.on{background:#22b35e;border-color:#1e9e52;color:#fff}.agrid button.on small{color:#e6ffef}
+.agrid button.warn:not(.on){border-color:#f1a196}.agrid button .w{display:block;font-size:11px;color:#d9472a;font-weight:700}
+.agrid button:disabled{opacity:.6}
+.am td,.am th{min-width:34px;font-size:14px}.am .dot{color:#1e9e52;font-size:18px}.am .no{color:light-dark(#c9cfda,#3d4c6e)}.am .miss3{background:light-dark(#ffe8e4,#3a1c1c)}.am .red{color:#d9472a;font-weight:700}
+.am tr.ch td{background:light-dark(#eef3fc,#1b2b4f);font-weight:700;color:#2563c9;position:static}.am tr.ch td:first-child{position:sticky}.am tfoot td{font-weight:700;color:var(--soft)}
+.bdList li{align-items:center}.bdList .tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700;margin-left:6px;background:#ffe9a8;color:#3a2a00}.bdList .tag.today{background:#ff6b8a;color:#fff}
+.bdList input[type=date]{min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;padding:0 8px;max-width:160px}
 #teacher .view{display:none}
 #teacher.inview .view.cur{display:block}
 #teacher.inview .menu,#teacher.inview .welcome,#teacher.inview #tTown,#teacher.inview #claimBox{display:none}
@@ -158,6 +171,10 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:
 .notice b{font-size:13px;color:#c2411f}
 .notice h4{margin:2px 0 0;font-size:18px;font-family:Jua,sans-serif;font-weight:400}
 .notice p{margin:4px 0 0;font-size:14px;white-space:pre-wrap}
+#npop{border:0;border-radius:22px;padding:22px 20px;max-width:min(420px,92vw);width:100%;background:var(--card);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+#npop::backdrop{background:rgba(10,20,50,.55)}
+#npop b{color:#c2411f;font-size:14px}#npop h4{font-family:Jua,sans-serif;font-weight:400;font-size:24px;margin:6px 0 8px}#npop p{white-space:pre-wrap;font-size:16px;line-height:1.6;margin:0 0 6px}#npop small{color:var(--soft)}
+#npop button{margin-top:16px;width:100%;min-height:52px;border:0;border-radius:14px;background:#ffcc33;color:#3a2a00;font:inherit;font-weight:700;font-size:18px;cursor:pointer}
 .notice .nx{position:absolute;right:6px;top:6px;border:0;background:none;font-size:18px;width:40px;height:40px;cursor:pointer;color:#8a6d2a}
 main:has(#teacher.inview) .notice{display:none}
 .post.pin{background:light-dark(#fff8e1,#2a2614);border-radius:12px;padding:12px}
@@ -168,6 +185,7 @@ main:has(#teacher.inview) .notice{display:none}
 </head>
 <body>
 <main>
+  <dialog id="npop" aria-labelledby="npT"><b>📢 이번 주 공지</b><h4 id="npT"></h4><p id="npB"></p><small id="npA"></small><button type="button" id="npOk">확인했어요 👍</button></dialog>
   <div class="notice" id="notice" hidden role="status"><b>📢 공지</b><h4 id="nTitle"></h4><p id="nBody"></p><button class="nx" type="button" id="nClose" aria-label="공지 닫기">✕</button></div>
   <!-- 로그인 화면 -->
   <section id="login">
@@ -249,7 +267,8 @@ main:has(#teacher.inview) .notice{display:none}
     <div class="top"><span class="who" id="tWho"></span><button class="out" data-out>로그아웃</button></div>
     <div class="welcome"><span class="badge">선생님</span><h2 id="tHello"></h2></div>
     <div class="menu">
-      <a class="tile" href="#attCard" data-view="attCard"><div><i style="background:#e3edff">✓</i><h3>출석 현황</h3></div><span>출석 도장 기록</span></a>
+      <a class="tile" href="#attCard" data-view="attCard"><div><i style="background:#e3edff">✓</i><h3>주일 출석</h3></div><span>출석 체크 · 한 달 출석부</span></a>
+      <a class="tile" href="#bdayCard" data-view="bdayCard"><div><i style="background:#ffe4ef">🎂</i><h3>생일 <span id="bdTileN" class="tileN"></span></h3></div><span>달별 생일 보기</span></a>
       <a class="tile" href="#talent" data-view="talent"><div><i style="background:#fff3cc">★</i><h3>달란트</h3></div><span>달란트 · 칭찬 스티커</span></a>
       <a class="tile" href="#boardCard" data-view="boardCard"><div><i style="background:#ffe4dc">✉</i><h3>공지 쓰기</h3></div><span>교회 게시판에 올리기</span></a>
       <a class="tile" href="#nfCard" data-view="nfCard"><div><i style="background:#ffe4dc">🌱</i><h3>새친구 <span id="nfTileN" class="tileN"></span></h3></div><span>등록일 · 데려온 친구 · 정착</span></a>
@@ -300,10 +319,39 @@ main:has(#teacher.inview) .notice{display:none}
       <div class="msg" id="nfMsg" role="status"></div>
     </div>
     <div class="card view" id="attCard">
-      <h3 style="font-size:24px">출석 현황</h3>
-      <p class="hint" style="font-size:14px;margin-top:6px">학생이 마을 교회 강대상 앞에서 출석 도장을 찍으면 여기에 보여요. 하루에 한 번, 도장마다 달란트 2개를 자동으로 줘요.</p>
-      <div class="chips" id="attDays"></div>
-      <div id="attBody"></div>
+      <h3 style="font-size:24px">주일 출석</h3>
+      <div class="tabs" role="tablist" id="attTabs" style="margin-top:12px">
+        <button role="tab" type="button" data-a="check" aria-selected="true">출석 체크</button>
+        <button role="tab" type="button" data-a="month" aria-selected="false">한 달 출석부</button>
+        <button role="tab" type="button" data-a="stamp" aria-selected="false">마을 도장</button>
+      </div>
+      <div id="attCheck">
+        <div class="pager"><button class="mini" type="button" id="attPrev" aria-label="지난 주일">◀</button><b id="attDayL"></b><button class="mini" type="button" id="attNext" aria-label="다음 주일">▶</button></div>
+        <p class="attSum" id="attSum"></p>
+        <p class="hint" style="font-size:14px;text-align:center">아이 이름을 톡 누르면 출석(초록)이 되고 달란트 2개가 들어가요. 다시 누르면 취소돼요.</p>
+        <div class="chips" id="attCls"></div>
+        <div id="attGrid"></div>
+      </div>
+      <div id="attMonth" hidden>
+        <div class="pager"><button class="mini" type="button" id="amPrev" aria-label="지난달">◀</button><b id="amLabel"></b><button class="mini" type="button" id="amNext" aria-label="다음 달">▶</button></div>
+        <p class="hint" style="font-size:14px;text-align:center"><span style="color:#1e9e52">●</span> 출석 · <span style="color:#d9472a;font-weight:700">빨간 이름</span> = 3주 연속 결석</p>
+        <div class="ttWrap"><table class="tt am" id="amTable"></table></div>
+      </div>
+      <div id="attStamp" hidden>
+        <p class="hint" style="font-size:14px;margin-top:10px">아이들이 마을 교회 강대상 앞에서 찍는 출석 도장이에요(매일 한 번, 달란트 2개). 주일 출석과는 따로 세요.</p>
+        <div class="chips" id="attDays"></div>
+        <div id="attBody"></div>
+      </div>
+      <div class="msg" id="attMsg" role="status"></div>
+    </div>
+    <div class="card view" id="bdayCard">
+      <h3 style="font-size:24px">생일</h3>
+      <div class="pager"><button class="mini" type="button" id="bdPrev" aria-label="지난달">◀</button><b id="bdLabel"></b><button class="mini" type="button" id="bdNext" aria-label="다음 달">▶</button></div>
+      <ul class="list bdList" id="bdList"></ul>
+      <h4 style="margin:22px 0 4px;font-size:17px">생일 미입력 <span id="bdMissN" style="color:#d9472a"></span></h4>
+      <p class="hint" style="font-size:14px">가입할 때 생일을 안 적은 아이예요. 날짜를 넣고 저장을 눌러 주세요.</p>
+      <ul class="list bdList" id="bdMiss"></ul>
+      <div class="msg" id="bdMsg" role="status"></div>
     </div>
     <div class="card view" id="quizCard">
       <h3 style="font-size:24px">이번 주 암송 말씀</h3>
@@ -441,7 +489,7 @@ function render() {
 }
 function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg' + (ok ? ' ok' : ''); }
 
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { role = b.dataset.r; render(); }));
+document.querySelectorAll('.tabs button[data-r]').forEach(b => b.addEventListener('click', () => { role = b.dataset.r; render(); }));
 $('switchBtn').addEventListener('click', () => { mode = mode === 'login' ? 'join' : 'login'; render(); });
 
 $('form').addEventListener('submit', async e => {
@@ -484,13 +532,144 @@ function enterTeacher(token, name, isAdmin, title) {
   document.querySelector('#teacher .badge').textContent = me.title;
   if (me.isAdmin) loadAdmin();
   refreshMe();
-  loadStudents().then(loadTalents).then(() => loadAtt());
+  loadStudents().then(loadTalents).then(() => { loadAttView(); loadBday(); });
   loadBoard();
   loadQuiz();
   loadReports();
   loadLock();
 }
-// 출석 현황
+// 날짜 도우미 (한국 시간)
+const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const dow = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const lastSunday = d => addDays(d, -dow(d));
+const md = d => +d.slice(5, 7) + '/' + +d.slice(8, 10);
+const joinedDay = s => { const f = flags[s.id]; return f && f.created_at ? new Date(new Date(f.created_at).getTime() + 9 * 3600e3).toISOString().slice(0, 10) : '2000-01-01'; };
+const gradeOf = s => (flags[s.id] && flags[s.id].grade) || '';
+const notReady = m => /Could not find the function|does not exist|schema cache/i.test(m) ? '이 화면은 준비 중이에요. 곧 열려요! (데이터베이스 설정 010 필요)' : m;
+function attSay(t, ok) { t = notReady(t || ''); $('attMsg').textContent = t; $('attMsg').className = 'msg' + (ok ? ' ok' : ''); }
+
+// 주일 출석: 탭 (출석 체크 / 한 달 출석부 / 마을 도장)
+let attTab = 'check';
+document.querySelectorAll('#attTabs button').forEach(b => b.addEventListener('click', () => {
+  attTab = b.dataset.a;
+  document.querySelectorAll('#attTabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  $('attCheck').hidden = attTab !== 'check'; $('attMonth').hidden = attTab !== 'month'; $('attStamp').hidden = attTab !== 'stamp';
+  attSay('');
+  if (attTab === 'check') loadCheck(); else if (attTab === 'month') loadMonth(); else loadAtt();
+}));
+function loadAttView() { if (attTab === 'check') loadCheck(); else if (attTab === 'month') loadMonth(); else loadAtt(); }
+
+// 1) 출석 체크: 주일 하나를 골라 아이 카드를 톡톡
+let chkDay = lastSunday(kstToday()), chkCls = '', chkSet = new Set(), chkWarn = new Set(), chkBusy = new Set();
+$('attPrev').addEventListener('click', () => { chkDay = addDays(chkDay, -7); loadCheck(); });
+$('attNext').addEventListener('click', () => { if (chkDay < lastSunday(kstToday())) { chkDay = addDays(chkDay, 7); loadCheck(); } });
+async function loadCheck() {
+  if (!me || me.role !== 'teacher') return;
+  $('attNext').disabled = chkDay >= lastSunday(kstToday());
+  $('attDayL').textContent = +chkDay.slice(5, 7) + '월 ' + +chkDay.slice(8, 10) + '일 주일' + (chkDay === kstToday() ? ' (오늘)' : '');
+  try {
+    const rows = await rpc('sunday_range', { p_token: me.token, p_from: addDays(chkDay, -21), p_to: chkDay });
+    chkSet = new Set(rows.filter(r => r.day === chkDay).map(r => r.id));
+    // 지난 3주(이번 주 빼고) 모두 결석이면 표시
+    const prev = [1, 2, 3].map(k => addDays(chkDay, -7 * k)), came = new Set(rows.filter(r => r.day < chkDay).map(r => r.id + r.day));
+    chkWarn = new Set(vis().filter(s => prev.every(d => d < joinedDay(s) ? false : !came.has(s.id + d)) && joinedDay(s) <= prev[2]).map(s => s.id));
+    drawCheck();
+  } catch (e) { attSay(e.message); if (/다시 로그인/.test(e.message)) logout(); }
+}
+function drawCheck() {
+  const list = vis().filter(s => joinedDay(s) <= chkDay || chkSet.has(s.id));
+  const cl = classes(list);
+  if (chkCls && !cl.includes(chkCls)) chkCls = '';
+  chips($('attCls'), cl, chkCls, true, v => { chkCls = v; drawCheck(); });
+  const n = list.filter(s => chkSet.has(s.id)).length;
+  $('attSum').innerHTML = '';
+  $('attSum').append('출석 ', el('b', '', n + '명'), ' / 전체 ' + list.length + '명');
+  const box = $('attGrid'); box.textContent = '';
+  for (const c of cl) {
+    if (chkCls && c !== chkCls) continue;
+    const kids = list.filter(s => clsOf(s) === c);
+    const came = kids.filter(s => chkSet.has(s.id)).length;
+    const h = el('h4', '', c + ' · ' + came + ' / ' + kids.length + '명'); h.style.cssText = 'margin:16px 0 4px;font-size:16px;color:#2563c9'; box.append(h);
+    const g = el('div', 'agrid');
+    for (const s of kids) {
+      const on = chkSet.has(s.id), b = el('button', on ? 'on' : chkWarn.has(s.id) ? 'warn' : '', s.name);
+      b.type = 'button'; b.setAttribute('aria-pressed', on); b.disabled = chkBusy.has(s.id);
+      if (gradeOf(s)) b.append(el('small', '', gradeOf(s)));
+      if (!on && chkWarn.has(s.id)) b.append(el('span', 'w', '3주 연속 결석'));
+      b.addEventListener('click', () => toggleCheck(s));
+      g.append(b);
+    }
+    box.append(g);
+  }
+  if (!list.length) box.append(el('p', 'empty', '명단에 아이가 없어요.'));
+}
+async function toggleCheck(s) {
+  if (chkBusy.has(s.id)) return;
+  const on = !chkSet.has(s.id);
+  chkBusy.add(s.id); on ? chkSet.add(s.id) : chkSet.delete(s.id); drawCheck();
+  try {
+    const r = await rpc('sunday_check', { p_token: me.token, p_student: s.id, p_day: chkDay, p_on: on });
+    attSay(on ? s.name + ' 출석!' + (r.talent ? ' 달란트 +' + r.talent : '') : s.name + ' 출석 취소' + (r.talent ? ' (달란트 ' + r.talent + ')' : ''), true);
+    loadTalents();
+  } catch (e) { on ? chkSet.delete(s.id) : chkSet.add(s.id); attSay(e.message); if (/다시 로그인/.test(e.message)) logout(); }
+  finally { chkBusy.delete(s.id); drawCheck(); }
+}
+
+// 2) 한 달 출석부: 주일만, ● 출석
+let amMonth = kstToday().slice(0, 7);
+const monthAdd = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+$('amPrev').addEventListener('click', () => { amMonth = monthAdd(amMonth, -1); loadMonth(); });
+$('amNext').addEventListener('click', () => { if (amMonth < kstToday().slice(0, 7)) { amMonth = monthAdd(amMonth, 1); loadMonth(); } });
+async function loadMonth() {
+  if (!me || me.role !== 'teacher') return;
+  $('amLabel').textContent = amMonth.slice(0, 4) + '년 ' + +amMonth.slice(5, 7) + '월';
+  $('amNext').disabled = amMonth >= kstToday().slice(0, 7);
+  const first = amMonth + '-01', last = addDays(monthAdd(amMonth, 1) + '-01', -1), today = kstToday();
+  const suns = []; for (let d = addDays(first, (7 - dow(first)) % 7); d <= last; d = addDays(d, 7)) suns.push(d);
+  try {
+    const from = addDays(suns[0] || first, -21);
+    const rows = await rpc('sunday_range', { p_token: me.token, p_from: from, p_to: last });
+    const came = new Set(rows.map(r => r.id + r.day));
+    const all = []; for (let d = addDays(suns[0] || first, -21); d <= last; d = addDays(d, 7)) all.push(d);
+    const t = $('amTable'); t.textContent = '';
+    const hr = el('tr'); hr.append(el('th', '', '이름'));
+    for (const d of suns) hr.append(el('th', '', md(d)));
+    hr.append(el('th', '', '횟수')); const th = el('thead'); th.append(hr); t.append(th);
+    const tb = el('tbody'), list = vis(), per = suns.map(() => 0);
+    for (const c of classes(list)) {
+      const ch = el('tr', 'ch'); const cc = el('td', '', c); ch.append(cc); const rest = el('td'); rest.colSpan = suns.length + 1; ch.append(rest); tb.append(ch);
+      for (const s of list.filter(x => clsOf(x) === c)) {
+        const tr = el('tr'), nm = el('td', '', s.name), j = joinedDay(s);
+        tr.append(nm);
+        // 연속 결석 세기 (지난달 끝 3주부터 이어서)
+        let run = 0, cnt = 0, red = false;
+        const runAt = {};
+        for (const d of all) {
+          if (d > today) break;
+          if (d < j) { run = 0; continue; }
+          run = came.has(s.id + d) ? 0 : run + 1; runAt[d] = run;
+        }
+        suns.forEach((d, i) => {
+          const on = came.has(s.id + d), td = el('td');
+          if (on) { td.append(el('span', 'dot', '●')); cnt++; per[i]++; }
+          else if (d < j || d > today) td.append(el('span', 'no', '·'));
+          else { td.append(el('span', 'no', '○')); if (runAt[d] >= 3) { td.className = 'miss3'; red = true; } }
+          tr.append(td);
+        });
+        if (red) nm.className = 'red';
+        tr.append(el('td', '', cnt ? cnt + '번' : '0')); tb.append(tr);
+      }
+    }
+    t.append(tb);
+    const fr = el('tr'); fr.append(el('td', '', '출석 인원'));
+    per.forEach((n, i) => fr.append(el('td', '', suns[i] > today ? '' : n + '')));
+    fr.append(el('td')); const tf = el('tfoot'); tf.append(fr); t.append(tf);
+    if (!list.length) attSay('명단에 아이가 없어요.');
+  } catch (e) { attSay(e.message); if (/다시 로그인/.test(e.message)) logout(); }
+}
+
+// 3) 마을 도장 (아이들이 마을에서 찍는 것)
 let attDay = null;
 async function loadAtt() {
   try {
@@ -514,6 +693,53 @@ async function loadAtt() {
     }
   } catch (e) { $('attBody').textContent = e.message; }
 }
+// 생일: 달별 목록 + 미입력 아이는 선생님이 넣기
+let bdMonth = +kstToday().slice(5, 7), bdMap = {};
+$('bdPrev').addEventListener('click', () => { bdMonth = bdMonth === 1 ? 12 : bdMonth - 1; drawBday(); });
+$('bdNext').addEventListener('click', () => { bdMonth = bdMonth === 12 ? 1 : bdMonth + 1; drawBday(); });
+function bdSay(t, ok) { t = notReady(t || ''); $('bdMsg').textContent = t; $('bdMsg').className = 'msg' + (ok ? ' ok' : ''); }
+async function loadBday() {
+  if (!me || me.role !== 'teacher') return;
+  try { bdMap = Object.fromEntries((await rpc('teacher_birthdays', { p_token: me.token })).map(r => [r.id, r.birth])); drawBday(); }
+  catch (e) { bdSay(e.message); }
+}
+function bdInput(s, li) {
+  const box = el('span'); box.style.cssText = 'display:flex;gap:6px;align-items:center';
+  const inp = el('input'); inp.type = 'date'; inp.min = '2005-01-01'; inp.max = kstToday(); inp.value = bdMap[s.id] || ''; inp.setAttribute('aria-label', s.name + ' 생년월일');
+  const sv = el('button', 'mini save', '저장'); sv.type = 'button';
+  sv.addEventListener('click', async () => {
+    if (!inp.value) return bdSay('날짜를 골라 주세요.');
+    sv.disabled = true;
+    try { await rpc('teacher_set_birth', { p_token: me.token, p_student: s.id, p_birth: inp.value }); bdMap[s.id] = inp.value; bdSay(s.name + ' 생일을 저장했어요.', true); drawBday(); }
+    catch (e) { bdSay(e.message); sv.disabled = false; }
+  });
+  box.append(inp, sv); li.append(box);
+}
+function drawBday() {
+  $('bdLabel').textContent = bdMonth + '월 생일';
+  const today = kstToday(), y = +today.slice(0, 4), weekEnd = addDays(lastSunday(today), 6), weekStart = lastSunday(today);
+  const list = vis(), ul = $('bdList'); ul.textContent = '';
+  const mine = list.filter(s => bdMap[s.id] && +bdMap[s.id].slice(5, 7) === bdMonth).sort((a, b) => bdMap[a.id].slice(8).localeCompare(bdMap[b.id].slice(8)) || a.name.localeCompare(b.name, 'ko'));
+  const thisYear = s => y + bdMap[s.id].slice(4);
+  for (const s of mine) {
+    const b = bdMap[s.id], d = thisYear(s), li = el('li'), left = el('span');
+    const age = y - +b.slice(0, 4);
+    left.append(el('b', '', +b.slice(8) + '일 (' + DOW[dow(d)] + ')'), ' · ' + s.name + ' · ' + clsOf(s) + (gradeOf(s) ? ' · ' + gradeOf(s) : '') + ' · ' + age + '살 생일');
+    if (d === today) left.append(el('span', 'tag today', '🎂 오늘'));
+    else if (d >= weekStart && d <= weekEnd) left.append(el('span', 'tag', '이번 주'));
+    const ed = el('button', 'x', '고치기'); ed.type = 'button';
+    ed.addEventListener('click', () => { ed.remove(); bdInput(s, li); });
+    li.append(left, ed); ul.append(li);
+  }
+  if (!mine.length) ul.append(el('li', 'empty', bdMonth + '월에 생일인 아이가 없어요.'));
+  const miss = list.filter(s => !bdMap[s.id]), mu = $('bdMiss'); mu.textContent = '';
+  $('bdMissN').textContent = miss.length ? miss.length + '명' : '';
+  for (const s of miss) { const li = el('li'); li.append(el('span', '', s.name + ' · ' + clsOf(s))); bdInput(s, li); mu.append(li); }
+  if (!miss.length) mu.append(el('li', 'empty', '모두 입력했어요!'));
+  const nToday = list.filter(s => bdMap[s.id] && bdMap[s.id].slice(5) === today.slice(5)).length;
+  $('bdTileN').textContent = nToday ? '🎉' + nToday : '';
+}
+
 async function loadQuiz() {
   const { data } = await sb.from('verse_quiz').select('ref,verse,teacher_name,created_at').order('created_at', { ascending: false }).limit(1);
   const q = data && data[0];
@@ -535,6 +761,7 @@ function enterStudent(s, token) {
   $('sHello').textContent = s.name + ', 반가워요!';
   show('student');
   loadTalents();
+  noticePop();
   rpc('town_me', { p_token: token }).then(r => {
     $('myAtt').textContent = (r.attend_count || 0) + '번';
     $('myVerse').textContent = r.quiz ? r.quiz.ref + (r.quiz_done ? ' ✓' : '') : '아직 없어요';
@@ -748,7 +975,7 @@ function logout() {
   show('login'); render(); pwShow(null); loadStudents();
 }
 // 관리 메뉴: 누르면 그 내용만 있는 화면으로 (뒤로 가기 버튼도 돼요)
-const VIEWS = ['talent', 'nfCard', 'attCard', 'quizCard', 'repCard', 'lockCard', 'boardCard', 'admin', 'roster'];
+const VIEWS = ['talent', 'nfCard', 'attCard', 'bdayCard', 'quizCard', 'repCard', 'lockCard', 'boardCard', 'admin', 'roster'];
 function tView(id) {
   if (id === 'admin' && !(me && me.isAdmin)) id = '';
   const ok = VIEWS.includes(id);
@@ -1037,6 +1264,19 @@ async function loadNotice() {
   $('myNotice').textContent = n ? n.title : '교회 게시판에서 봐요';
   $('notice').dataset.id = n ? n.id : '';
 }
+// 이번 주 공지 팝업 (학생): 지난 주일 이후 올린 📌 공지가 있으면 하루 한 번. 마을과 같이 세요.
+async function noticePop() {
+  let n = null; try { n = await rpc('notice_now', {}); } catch (e) {}
+  if (!n || !me || me.role !== 'student') return;
+  const today = kstToday(), sun = lastSunday(today);
+  const day = new Date(new Date(n.created_at).getTime() + 9 * 3600e3).toISOString().slice(0, 10);
+  let seen = null; try { seen = localStorage.getItem('notice.pop'); } catch (e) {}
+  if (day < sun || seen === today + ':' + n.id) return;
+  $('npT').textContent = n.title; $('npB').textContent = n.body || ''; $('npB').hidden = !n.body; $('npA').textContent = (n.author || '') + ' · 교회 게시판';
+  try { localStorage.setItem('notice.pop', today + ':' + n.id); } catch (e) {}
+  try { $('npop').showModal(); } catch (e) { $('npop').setAttribute('open', ''); }
+}
+$('npOk').addEventListener('click', () => $('npop').close ? $('npop').close() : $('npop').removeAttribute('open'));
 $('nClose').addEventListener('click', () => { try { localStorage.setItem('notice.hide', $('notice').dataset.id); } catch (e) {} $('notice').hidden = true; });
 
 // 관리자

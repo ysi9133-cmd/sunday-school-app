@@ -93,7 +93,7 @@ function curlyBlob(THREE, S, rx, ry, rz, seed, lumps = 26, amp = 0.12, sharp = 2
     const u = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - u * u);
     centers.push([new THREE.Vector3(Math.cos(a) * q, u, Math.sin(a) * q), 0.5 + r() * 0.5]);
   }
-  const g = new THREE.SphereGeometry(1, sharp > 40 ? 84 : 56, sharp > 40 ? 60 : 40);
+  const g = new THREE.SphereGeometry(1, sharp > 40 ? 64 : 44, sharp > 40 ? 44 : 30);
   const p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
@@ -327,7 +327,20 @@ export function createSheep(THREE, opts = {}) {
   const sparkMat = new THREE.SpriteMaterial({ color: '#ffe9a0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: glowTex(THREE, S) });
 
   let expr = 'smile', emoteName = null, emoteT = 0, blinkT = 2 + Math.random() * 3, walkPhase = 0, hop = 0, fxT = 0;
-  function showFace(mode) { faceMat.map = faceTexture(mode); faceMat.needsUpdate = true; }
+  // 표정 바꾸기: 같은 표정이면 아무것도 안 해요. 그림만 바꿀 땐 셰이더를 다시 만들지 않아요(버벅임 방지).
+  let faceNow = null;
+  function showFace(mode) {
+    if (faceNow === mode) return;
+    const had = !!faceMat.map; faceNow = mode;
+    faceMat.map = faceTexture(mode);
+    if (!had) faceMat.needsUpdate = true;
+  }
+  // 처음 눈 깜빡일 때 멈칫하지 않게 표정 그림을 미리 GPU에 올려 둬요
+  function warmFaces(renderer, modes = ['blink', 'happy', 'wave', 'pray', 'cry']) {
+    const list = modes.slice();
+    const step = () => { const m = list.shift(); if (!m) return; renderer.initTexture(faceTexture(m)); (window.requestIdleCallback || setTimeout)(step, { timeout: 500 }); };
+    (window.requestIdleCallback || setTimeout)(step, { timeout: 500 });
+  }
   showFace('smile');
 
   function emote(name, secs = 3.2) {
@@ -348,7 +361,7 @@ export function createSheep(THREE, opts = {}) {
       const item = look[k];
       if (item && ACCESSORIES[item]) {
         const m = ACCESSORIES[item](THREE, { facePoint, S });
-        m.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+        m.traverse(o => { if (o.isMesh) { o.castShadow = false; } }); // 그림자는 아래 간단한 그림자용 몸이 대신 만들어요
         g.add(m);
       }
     }
@@ -504,7 +517,29 @@ export function createSheep(THREE, opts = {}) {
   }
 
   function dispose() { if (pet && pet.group.parent) pet.group.parent.remove(pet.group); }
-  return { group, update: update2, emote, pop, dance, dispose, get pet() { return pet; }, setLook, setName, say, sit, setAir, get sitting() { return sitting; }, get look() { return lookNow; }, head, facePoint };
+  // 그림자: 털·얼굴·장식 수십 개 대신, 보이지 않는 간단한 몸(층 1) 두 개만 그림자를 만들어요.
+  // (그림자 그리기가 화면 그리기보다 무거워서, 폰에서 걸을 때 버벅이던 큰 원인)
+  {
+    for (const m of all) m.castShadow = false;
+    const SG = S.shadowGeo || (S.shadowGeo = new THREE.SphereGeometry(1, 12, 8));
+    const SM = S.shadowMat || (S.shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    const box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+    group.updateMatrixWorld(true);
+    for (const [part, k] of [[torso, 0.9], [head, 0.92]]) {
+      box.makeEmpty();
+      part.traverse((o) => { if (o.isMesh && o.visible && all.includes(o)) box.expandByObject(o); });
+      if (box.isEmpty()) continue;
+      box.getCenter(c); box.getSize(sz); part.worldToLocal(c);
+      const pr = new THREE.Mesh(SG, SM); pr.castShadow = true; pr.receiveShadow = false;
+      pr.position.copy(c); pr.scale.set(sz.x / 2 * k, sz.y / 2 * k, sz.z / 2 * k); pr.layers.set(1);
+      part.add(pr);
+    }
+    for (const pv of legs) {
+      const pr = new THREE.Mesh(SG, SM); pr.castShadow = true; pr.layers.set(1);
+      pr.position.y = -0.14; pr.scale.set(0.085, 0.16, 0.085); pv.add(pr);
+    }
+  }
+  return { group, update: update2, emote, pop, dance, dispose, get pet() { return pet; }, setLook, setName, say, sit, setAir, get sitting() { return sitting; }, get look() { return lookNow; }, head, facePoint, warmFaces };
 }
 
 function rounded(geo, r) {
