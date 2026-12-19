@@ -189,8 +189,8 @@ function itemColliders() {
     if (it.x == null) continue;
     const info = ITEM[it.item]; if (!info || !info.r) continue;
     const [x, z] = cellCenter(it.x, it.y);
-    if (info.r > 0) out.circles.push({ x, z, r: info.r });
-    else { const wide = (it.rot || 0) % 2 === 0; const hw = it.item === 'fence' ? 1 : 0.9, hd = it.item === 'fence' ? 0.15 : 0.35; out.boxes.push(wide ? { minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd } : { minX: x - hd, maxX: x + hd, minZ: z - hw, maxZ: z + hw }); }
+    if (info.r > 0) out.circles.push({ x, z, r: info.r, top: info.top });
+    else { const wide = (it.rot || 0) % 2 === 0; const hw = it.item === 'fence' ? 1 : 0.9, hd = it.item === 'fence' ? 0.15 : 0.35; out.boxes.push(wide ? { minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd, top: info.top } : { minX: x - hd, maxX: x + hd, minZ: z - hw, maxZ: z + hw, top: info.top }); }
   }
   return out;
 }
@@ -412,12 +412,12 @@ const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vec
 const GRAV = 24, JUMP_V = 7.4, STEP_UP = 0.18, WALK = 4.5, NO_PLAT = [];
 let vy = 0, airborne = false, stepDist = 0;
 const platformsNow = () => room === 'church' ? hall.platforms : NO_PLAT;
+const topSets = () => room === 'church' ? [hall.tops] : room === 'house' ? [house.colliders] : [itemCol];
 function groundAt(x, z) {
   let g = 0;
   for (const q of platformsNow()) if (x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ) g = Math.max(g, q.top);
-  // 집 안 침대·의자·탁자 위 (점프해서 올라가요)
-  if (room === 'house') {
-    const C = house.colliders;
+  // 침대·의자·탁자·돌멩이·벤치·피아노 의자 위 (점프해서 올라가요)
+  for (const C of topSets()) {
     for (const c of C.circles) if (c.top != null && Math.hypot(x - c.x, z - c.z) < c.r + 0.15) g = Math.max(g, c.top);
     for (const b of C.boxes) if (b.top != null && x > b.minX - 0.1 && x < b.maxX + 0.1 && z > b.minZ - 0.1 && z < b.maxZ + 0.1) g = Math.max(g, b.top);
   }
@@ -1159,6 +1159,14 @@ async function openGuestbook() {
 // ───────── 꾸미기 모드 (물건 놓기) ─────────
 const selMesh = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 32), new THREE.MeshBasicMaterial({ color: '#ffcc33', transparent: true, opacity: 0.9, depthWrite: false }));
 selMesh.rotation.x = -Math.PI / 2; selMesh.position.y = 0.05; selMesh.visible = false; scene.add(selMesh);
+// 고른 물건이 바라보는 쪽을 알려 주는 노란 화살표
+function dirArrow(dist, size) {
+  const sh = new THREE.Shape(); sh.moveTo(0, size); sh.lineTo(-size * 0.8, -size * 0.3); sh.lineTo(size * 0.8, -size * 0.3); sh.closePath();
+  const a = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: '#ff9f1a', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+  a.position.y = -dist; a.rotation.z = Math.PI; // 링 평면(xy)에서 +z 앞쪽
+  const pivot = new THREE.Group(); pivot.add(a); return pivot;
+}
+const selArrow = dirArrow(1.25, 0.32); selMesh.add(selArrow);
 const gridLines = (() => {
   const pts = [], W = GRID.cols * GRID.cell, D = GRID.rows * GRID.cell;
   for (let i = 0; i <= GRID.cols; i++) { const x = GRID.x0 + i * GRID.cell; pts.push(x, 0.04, GRID.z0, x, 0.04, GRID.z0 + D); }
@@ -1171,7 +1179,7 @@ const openCells = new THREE.Group(); scene.add(openCells);
 function drawSelection() {
   const p = S.pick;
   selMesh.visible = !!(S.mode === 'edit' && p && p.x != null);
-  if (selMesh.visible) { const [x, z] = cellCenter(p.x, p.y); selMesh.position.set(x, 0.05, z); }
+  if (selMesh.visible) { const [x, z] = cellCenter(p.x, p.y); selMesh.position.set(x, 0.05, z); selArrow.rotation.z = (p.rot || 0) * Math.PI / 2; }
 }
 function startEdit(pick) {
   if (!isMine()) return;
@@ -1208,9 +1216,10 @@ function camBehind() {
 }
 function drawEdit() {
   const p = S.pick;
-  $('eRot').hidden = $('eStash').hidden = !(p && p.x != null);
+  $('eStash').hidden = !(p && p.x != null);
+  $('eRotG').hidden = !p;
   $('editMsg').textContent = !p ? '놓을 물건을 아래에서 고르거나, 놓인 물건을 눌러 옮겨요.'
-    : p.x == null ? eul(ITEM[p.item].name) + ' 놓을 빈 땅을 눌러 주세요.' : ITEM[p.item].name + ' · 빈 땅을 누르면 옮겨요.';
+    : p.x == null ? eul(ITEM[p.item].name) + ' 놓을 빈 땅을 눌러 주세요. ⟲⟳로 방향도 골라요.' : ITEM[p.item].name + ' · 빈 땅을 누르면 옮기고, ⟲⟳로 방향을 바꿔요.';
   const strip = $('bagStrip'); strip.textContent = '';
   const bag = S.myItems.filter((i) => i.x == null);
   const groups = {};
@@ -1240,14 +1249,20 @@ async function placePick(gx, gy) {
   editBusy = false;
 }
 $('eDone').addEventListener('click', () => S.mode === 'hedit' ? houseEditAction('done') : endEdit());
-$('eRot').addEventListener('click', async () => {
-  if (S.mode === 'hedit') { houseEditAction('rot'); return; }
-  const p = S.pick; if (!p || p.x == null || editBusy) return;
-  p.rot = ((p.rot || 0) + 1) % 4; rebuildItems(); itemCol = itemColliders();
-  editBusy = true;
-  try { await rpc('town_place', { p_token: T, p_id: p.id, p_x: p.x, p_y: p.y, p_rot: p.rot }); } catch (e) { toast(e.message); }
-  editBusy = false;
-});
+// 방향 돌리기: ⟲ 왼쪽(시계 반대) / ⟳ 오른쪽(시계). 한 번에 90도씩
+let rotSaveT = 0;
+async function rotatePick(dir) {
+  if (S.mode === 'hedit') { houseEditAction(dir > 0 ? 'rotL' : 'rotR'); return; }
+  const p = S.pick; if (!p) return;
+  p.rot = (((p.rot || 0) + dir) % 4 + 4) % 4; sfx.click();
+  if (p.x == null) { toast('🔄 방향을 돌렸어요. 놓은 뒤에도 또 돌릴 수 있어요', 1500); drawSelection(); return; }
+  rebuildItems(); itemCol = itemColliders();
+  // 여러 번 빨리 눌러도 마지막 방향만 저장해요
+  clearTimeout(rotSaveT);
+  rotSaveT = setTimeout(() => rpc('town_place', { p_token: T, p_id: p.id, p_x: p.x, p_y: p.y, p_rot: p.rot }).catch((e) => toast(e.message)), 400);
+}
+$('eRotL').addEventListener('click', () => rotatePick(1));
+$('eRotR').addEventListener('click', () => rotatePick(-1));
 $('eStash').addEventListener('click', async () => {
   if (S.mode === 'hedit') { houseEditAction('stash'); return; }
   const p = S.pick; if (!p || editBusy) return;
@@ -1455,6 +1470,8 @@ function drawDoodle(slot) {
 // ───────── 집: 가구 놓기 (모두 무료) ─────────
 const hSel = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 32), new THREE.MeshBasicMaterial({ color: '#ffcc33', transparent: true, opacity: 0.9, depthWrite: false }));
 hSel.rotation.x = -Math.PI / 2; hSel.position.y = 0.04; hSel.visible = false; houseR.scene.add(hSel);
+const hArrow = dirArrow(0.92, 0.24); hSel.add(hArrow);
+let hNewR = 0; // 새 가구를 놓을 방향
 const hGrid = (() => {
   const pts = [];
   for (let x = HGRID.x0; x <= HGRID.x1 + 1; x++) pts.push(x, 0.03, HGRID.z0, x, 0.03, HGRID.z1 + 1);
@@ -1485,19 +1502,20 @@ function endHouseEdit() {
   updateHud(); camBehind();
 }
 function drawHouseEdit() {
-  $('eRot').hidden = $('eStash').hidden = !hPick;
+  $('eStash').hidden = !hPick;
+  $('eRotG').hidden = !(hPick || hNew);
   $('eStash').textContent = '치우기';
-  $('editMsg').textContent = hNew ? eul(HITEM[hNew].name) + ' 놓을 바닥을 눌러요.' : hPick ? HITEM[hPick.k].name + ' · 바닥을 누르면 옮겨요.' : '놓을 가구를 고르거나, 놓인 가구를 눌러요. (모두 무료!)';
+  $('editMsg').textContent = hNew ? eul(HITEM[hNew].name) + ' 놓을 바닥을 눌러요. ⟲⟳로 방향도 골라요.' : hPick ? HITEM[hPick.k].name + ' · 바닥을 누르면 옮기고, ⟲⟳로 방향을 바꿔요.' : '놓을 가구를 고르거나, 놓인 가구를 눌러요. (모두 무료!)';
   const strip = $('bagStrip'); strip.textContent = '';
   for (const [k, n] of HOUSE_ITEMS) {
     const c = el('button', 'chipItem' + (hNew === k ? ' on' : '')); c.type = 'button';
     const img = el('img'); img.alt = ''; img.src = thumbOf('hitem', k);
     c.append(img, el('span', '', n));
-    c.addEventListener('click', () => { hNew = hNew === k ? null : k; hPick = null; drawHouseEdit(); });
+    c.addEventListener('click', () => { hNew = hNew === k ? null : k; hNewR = 0; hPick = null; drawHouseEdit(); });
     strip.append(c);
   }
   hSel.visible = !!hPick;
-  if (hPick) hSel.position.set(hPick.x + 0.5, 0.04, hPick.z + 0.5);
+  if (hPick) { hSel.position.set(hPick.x + 0.5, 0.04, hPick.z + 0.5); hArrow.rotation.z = (hPick.r || 0) * Math.PI / 2; }
 }
 function houseEditTap(e) {
   ray.setFromCamera(ndc, camera);
@@ -1512,16 +1530,18 @@ function houseEditTap(e) {
   const items = myItems();
   if (hNew) {
     if (items.length >= 60) { toast('가구는 60개까지 놓을 수 있어요.'); return; }
-    const it = { k: hNew, x: cx, z: cz, r: 0 }; items.push(it); hPick = it; hNew = null; sfx.pop();
+    const it = { k: hNew, x: cx, z: cz, r: hNewR }; items.push(it); hPick = it; hNew = null; hNewR = 0; sfx.pop();
   } else if (hPick) { hPick.x = cx; hPick.z = cz; sfx.click(); }
   else return;
   house.setItems(items); saveHouse(); drawHouseEdit();
 }
 function houseEditAction(a) {
   if (a === 'done') { endHouseEdit(); return; }
+  const turn = a === 'rotL' ? 1 : a === 'rotR' ? 3 : 0;
+  if (turn && hNew && !hPick) { hNewR = (hNewR + turn) % 4; sfx.click(); toast('🔄 방향을 돌렸어요. 놓은 뒤에도 또 돌릴 수 있어요', 1500); return; }
   if (!hPick) return;
   const items = myItems();
-  if (a === 'rot') hPick.r = ((hPick.r || 0) + 1) % 4;
+  if (turn) { hPick.r = ((hPick.r || 0) + turn) % 4; sfx.click(); }
   if (a === 'stash') { items.splice(items.indexOf(hPick), 1); hPick = null; }
   house.setItems(items); saveHouse(); drawHouseEdit();
 }
