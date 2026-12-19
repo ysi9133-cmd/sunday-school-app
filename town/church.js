@@ -377,6 +377,7 @@ export function buildChurchHall(THREE) {
   const scene = new THREE.Group();
   const updates = [];
   const colliders = { circles: [], boxes: [] };
+  const tops = { circles: [], boxes: [] }; // 점프해서 올라서는 곳
   const platforms = [], cushions = [];
   const H = 8.5;
   const floorTex = T.planks.clone(); floorTex.needsUpdate = true; floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10, 14);
@@ -604,6 +605,8 @@ export function buildChurchHall(THREE) {
     for (let k = 0; k < 14; k++) if (k % 7 !== 2 && k % 7 !== 6) box(THREE, 0.06, 0.05, 0.16, new THREE.MeshStandardMaterial({ color: '#111' }), -0.95 + k * 0.142, 1.04, 0.43, pi, false);
     box(THREE, 0.5, 0.5, 0.06, new THREE.MeshStandardMaterial({ color: '#fffbea' }), 0, 1.35, 0.33, pi).rotation.x = -0.2;
     const bench = box(THREE, 1.0, 0.1, 0.4, pm, 0, 0.55, 1.1, pi);
+    // 피아노 의자: 점프해서 올라설 수 있어요 (무대 0.6 + 의자 0.6)
+    { const bx = 7.4 + Math.sin(-0.4) * 1.1, bz = HALL.minZ + 2.6 + Math.cos(-0.4) * 1.1; const c = { x: bx, z: bz, r: 0.42, top: 1.2 }; colliders.circles.push(c); tops.circles.push(c); }
     for (const sx of [-0.4, 0.4]) box(THREE, 0.08, 0.5, 0.3, pm, sx, 0.25, 1.1, pi);
   }
   // 화분과 장난감 상자, 주일학교 아이 그림
@@ -685,7 +688,7 @@ export function buildChurchHall(THREE) {
   }
   // 바깥 벽 (방 경계)
   return {
-    group: scene, updateWalls: shell.updateWalls, colliders, seats, cushions, platforms, setBoardCount, setRanking,
+    group: scene, updateWalls: shell.updateWalls, colliders, tops, seats, cushions, platforms, setBoardCount, setRanking,
     bounds: { minX: HALL.minX + 0.5, maxX: HALL.maxX - 0.5, minZ: HALL.minZ + 0.5, maxZ: HALL.maxZ - 0.6 },
     spots: { spawn: [0, HALL.maxZ - 2.5], exit: [0, HALL.maxZ - 1.2], stamp: [0, STAGE_Z + 2.6], board: boardSpot, scroll: scrollSpot, pastor: [4.6, STAGE_Z + 2.4], stageZ: STAGE_Z, rank: rankSpot },
     update: (t, cam) => updates.forEach((f) => f(t, cam)),

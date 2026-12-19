@@ -19,7 +19,9 @@ export const VILLAGE_ITEMS = [
 ];
 VILLAGE_ITEMS.push(...THEME_ITEMS.map(([k, n, p, r]) => [k, n, p, r]));
 export const ITEM_THEME = Object.fromEntries(THEME_ITEMS.map((t) => [t[0], t[4]]));
-export const ITEM = Object.fromEntries(VILLAGE_ITEMS.map(([k, n, p, r]) => [k, { name: n, price: p, r }]));
+// 점프해서 올라설 수 있는 물건의 윗면 높이
+const ITEM_TOP = { rock: 0.6, moon_rocks: 0.45, bench: 0.5, gift: 0.74 };
+export const ITEM = Object.fromEntries(VILLAGE_ITEMS.map(([k, n, p, r]) => [k, { name: n, price: p, r, top: ITEM_TOP[k] }]));
 
 const matCache = new Map();
 function mat(THREE, color, o = {}) {
